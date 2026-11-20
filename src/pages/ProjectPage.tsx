@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
+import { FaArrowUpRightFromSquare, FaGithub } from "react-icons/fa6";
 import { motion, useMotionValue, useMotionValueEvent, useScroll } from "motion/react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -10,17 +11,52 @@ import { projects } from "../data/projects";
 import { getProjectDocs } from "../data/projectDocs";
 import ProjectCard from "../components/ProjectCard";
 import rehypeSections from "../utils/rehypeSections";
+import { takeCardOrigin, WIDE_QUERY } from "../utils/cardOrigin";
 
 import "./ProjectPage.css";
 
 /** How far (px) the cartridge reaches up into the banner before you scroll. */
 const OVERLAP = 200;
-/** Below this width the page is one column and nothing is sticky. */
-const WIDE_QUERY = "(min-width: 1000px)";
 
 type Heading = { id: string; text: string; level: number };
 
 const isVideo = (src: string) => /\.(mp4|webm)$/i.test(src);
+
+// Pixel icons for the title buttons, drawn on a 7×7 grid so they sit exactly
+// in the middle of the button (font glyphs like "<" sit off-center).
+const PIXELS = {
+  left: ["....##.", "...##..", "..##...", ".##....", "..##...", "...##..", "....##."],
+  right: [".##....", "..##...", "...##..", "....##.", "...##..", "..##...", ".##...."],
+  hash: ["..#.#..", "..#.#..", "#######", "..#.#..", "#######", "..#.#..", "..#.#.."],
+  menu: [".......", "#######", ".......", "#######", ".......", "#######", "......."],
+};
+
+function PixelIcon({ name, className }: { name: keyof typeof PIXELS; className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 7 7"
+      width="14"
+      height="14"
+      shapeRendering="crispEdges"
+      fill="currentColor"
+      aria-hidden
+    >
+      {PIXELS[name].flatMap((row, y) =>
+        [...row].map((c, x) => (c === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" /> : null)),
+      )}
+    </svg>
+  );
+}
+
+type HastNode = { type: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] };
+
+// rehype plugin: marks the page's first top-level # heading as its main title
+// (it gets the menu button). Runs before rehypeSections nests the headings.
+const rehypeMarkTitle = () => (tree: HastNode) => {
+  const h1 = tree.children?.find((n) => n.type === "element" && n.tagName === "h1");
+  if (h1) h1.properties = { ...h1.properties, dataMainTitle: "" };
+};
 
 function ProjectPage() {
   const { slug = "", page = "" } = useParams();
@@ -31,8 +67,42 @@ function ProjectPage() {
   const bannerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLElement>(null);
 
+  // Small windows: a real card grows from where it was clicked into the banner.
+  const [grow, setGrow] = useState<{ from: DOMRect; to: DOMRect } | null>(null);
+
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState("");
+
+  // Buttons on the main title.
+  // Left button: on a wide window ( < / > ) it hides / shows the left column,
+  // on a small one ( ☰ ) it opens the pages popup.
+  // Right button ( # , small windows only): opens the contents popup.
+  const [leftHidden, setLeftHidden] = useState(false);
+  const [popup, setPopup] = useState<"pages" | "contents" | null>(null);
+
+  const toggleLeft = () => {
+    if (window.matchMedia(WIDE_QUERY).matches) setLeftHidden((v) => !v);
+    else setPopup((v) => (v === "pages" ? null : "pages"));
+  };
+  const toggleContents = () => setPopup((v) => (v === "contents" ? null : "contents"));
+
+  // Any page change (link, back button) closes the popup.
+  useEffect(() => setPopup(null), [slug, page]);
+
+  // Close the popup on a click outside the title buttons / popups, or on Escape.
+  useEffect(() => {
+    if (!popup) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.(".pp-menu")) setPopup(null);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPopup(null);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [popup]);
 
   // ---- cartridge slide: from straddling the banner edge to fully in the sidebar ----
   const { scrollY } = useScroll();
@@ -75,6 +145,12 @@ function ProjectPage() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     updateAsideY();
+
+    const from = takeCardOrigin();
+    const banner = bannerRef.current;
+    if (from && banner && !window.matchMedia(WIDE_QUERY).matches) {
+      setGrow({ from, to: banner.getBoundingClientRect() });
+    }
   }, [slug]);
 
   // New page in the same project: if the banner is already gone, keep it gone
@@ -93,8 +169,14 @@ function ProjectPage() {
       setHeadings([]);
       return;
     }
+    // Heading text without the menu button / popup inside the main title.
+    const textOf = (el: HTMLElement) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll(".pp-menu").forEach((m) => m.remove());
+      return copy.textContent ?? "";
+    };
     const found = [...body.querySelectorAll<HTMLElement>("h1[id], h2[id], h3[id]")].map(
-      (el) => ({ id: el.id, text: el.textContent ?? "", level: Number(el.tagName[1]) }),
+      (el) => ({ id: el.id, text: textOf(el), level: Number(el.tagName[1]) }),
     );
     setHeadings(found);
     setActiveId(found[0]?.id ?? "");
@@ -155,7 +237,8 @@ function ProjectPage() {
 
   // Relative links in markdown ("changelog", "01-changelog.md", "index.md#setup")
   // go to pages of this project; everything else is a normal link.
-  const MdLink = ({ href = "", children, ...rest }: ComponentProps<"a">) => {
+  // (node: react-markdown's syntax tree node, kept off the DOM element)
+  const MdLink = ({ href = "", children, node: _node, ...rest }: ComponentProps<"a"> & { node?: unknown }) => {
     if (/^([a-z]+:|\/\/|#)/i.test(href)) {
       const external = !href.startsWith("#");
       return (
@@ -176,8 +259,116 @@ function ProjectPage() {
     return <Link to={hash ? `${to}#${hash}` : to}>{children}</Link>;
   };
 
+  const pageLinks = docs.map((d) => ({ to: d.slug ? `${base}/${d.slug}` : base, label: d.label }));
+
+  // The page's main title gets the buttons (and, on small windows, their popups).
+  const MdH1 = ({ children, node, ...rest }: ComponentProps<"h1"> & { node?: HastNode }) => {
+    if (!node?.properties || !("dataMainTitle" in node.properties)) {
+      return <h1 {...rest}>{children}</h1>;
+    }
+    return (
+      <h1 {...rest} className="md-main-title">
+        <span className="pp-menu">
+          <button
+            type="button"
+            className="pp-menu-btn"
+            aria-label={leftHidden ? "Show sidebar" : "Hide sidebar"}
+            aria-expanded={popup === "pages"}
+            onClick={toggleLeft}
+          >
+            {/* wide: < / > (CSS shows one set), small: hamburger */}
+            <PixelIcon name={leftHidden ? "right" : "left"} className="icon-wide" />
+            <PixelIcon name="menu" className="icon-small" />
+          </button>
+
+          {popup === "pages" && (
+            <nav className="pp-menu-pop" aria-label="Pages">
+              <span className="pp-menu-label">Pages</span>
+              {pageLinks.map((l) => (
+                <NavLink key={l.to} to={l.to} end onClick={() => setPopup(null)}>
+                  {l.label}
+                </NavLink>
+              ))}
+              <hr />
+              <a href={project.github} target="_blank" rel="noopener noreferrer">
+                <FaGithub /> GitHub
+              </a>
+              {project.demo && (
+                <a href={project.demo} target="_blank" rel="noopener noreferrer">
+                  <FaArrowUpRightFromSquare /> Live demo
+                </a>
+              )}
+            </nav>
+          )}
+        </span>
+
+        <span className="md-main-title-text">{children}</span>
+
+        {headings.length > 0 && (
+          <span className="pp-menu pp-menu-contents">
+            <button
+              type="button"
+              className="pp-menu-btn"
+              aria-label="Contents"
+              aria-expanded={popup === "contents"}
+              onClick={toggleContents}
+            >
+              <PixelIcon name="hash" />
+            </button>
+
+            {popup === "contents" && (
+              <nav className="pp-menu-pop pp-contents-pop" aria-label="Contents">
+                <span className="pp-menu-label">Contents</span>
+                {headings.map((h) => (
+                  <a
+                    key={h.id}
+                    href={`#${h.id}`}
+                    className={`lvl-${h.level}${h.id === activeId ? " active" : ""}`}
+                    onClick={() => setPopup(null)}
+                  >
+                    {h.text}
+                  </a>
+                ))}
+              </nav>
+            )}
+          </span>
+        )}
+      </h1>
+    );
+  };
+
   return (
-    <div className="project-page">
+    <div className={`project-page${grow ? " is-growing" : ""}`}>
+      {grow && (
+        <motion.div
+          className="pp-grow"
+          // 1) grow to fit the banner, 2) slide up out of view (behind the navbar)
+          initial={{
+            x: grow.from.left,
+            y: grow.from.top,
+            width: grow.from.width,
+            height: grow.from.height,
+          }}
+          animate={{
+            x: [grow.from.left, grow.to.left, grow.to.left],
+            y: [grow.from.top, grow.to.top, grow.to.top - grow.to.height - 40],
+            width: [grow.from.width, grow.to.width, grow.to.width],
+            height: [grow.from.height, grow.to.height, grow.to.height],
+          }}
+          transition={{
+            duration: 1.1,
+            times: [0, 0.6, 1],
+            ease: [
+              [0.16, 1, 0.3, 1], // grow: same curve as the wide-window slide (--ease-log)
+              [0.55, 0, 1, 0.45], // slide out: starts slow, leaves fast
+            ],
+          }}
+          onAnimationComplete={() => setGrow(null)}
+        >
+          <ProjectCard project={project} link={false} />
+        </motion.div>
+      )}
+
       <div className="pp-banner" ref={bannerRef}>
         {banner &&
           (isVideo(banner) ? (
@@ -187,7 +378,7 @@ function ProjectPage() {
           ))}
       </div>
 
-      <div className="pp-layout">
+      <div className={`pp-layout${leftHidden ? " left-hidden" : ""}`}>
         <motion.aside className="pp-left" style={{ y: asideY }}>
           <div className="pp-cartridge">
             <ProjectCard project={project} link={false} />
@@ -199,10 +390,10 @@ function ProjectPage() {
             <nav className="pp-pages" aria-label="Pages">
               <h2>Pages</h2>
               <ul>
-                {docs.map((d) => (
-                  <li key={d.slug}>
-                    <NavLink to={d.slug ? `${base}/${d.slug}` : base} end>
-                      {d.label}
+                {pageLinks.map((l) => (
+                  <li key={l.to}>
+                    <NavLink to={l.to} end>
+                      {l.label}
                     </NavLink>
                   </li>
                 ))}
@@ -215,8 +406,8 @@ function ProjectPage() {
           {doc ? (
             <Markdown
               remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeSlug, rehypeSections]}
-              components={{ a: MdLink }}
+              rehypePlugins={[rehypeSlug, rehypeMarkTitle, rehypeSections]}
+              components={{ a: MdLink, h1: MdH1 }}
             >
               {doc.content}
             </Markdown>

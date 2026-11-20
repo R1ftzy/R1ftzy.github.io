@@ -1,8 +1,9 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import type { Project } from "../data/projects";
 import { BRANDS } from "../data/projects";
 import { FaGithub, FaArrowUpRightFromSquare } from "react-icons/fa6";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { setCardOrigin, WIDE_QUERY } from "../utils/cardOrigin";
 
 import "./ProjectCard.css";
 
@@ -15,6 +16,18 @@ type ProjectCardProps = {
 function ProjectCard({ project, link = true }: ProjectCardProps) {
   const brand = BRANDS[project.brand];
   const BrandIcon = brand.icon;
+  const navigate = useNavigate();
+  const to = `/projects/${project.slug}`;
+
+  // Small windows: no view transition (it would stretch a picture of the card).
+  // Remember where the card is; the project page grows a real card from there.
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (window.matchMedia(WIDE_QUERY).matches) return; // wide: Link's own view transition
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    setCardOrigin(e.currentTarget.querySelector(".cartridge")!.getBoundingClientRect());
+    navigate(to);
+  };
   const card = (
       <article
         className="cartridge"
@@ -99,11 +112,7 @@ function ProjectCard({ project, link = true }: ProjectCardProps) {
   if (!link) return card;
 
   return (
-    <Link
-      to={`/projects/${project.slug}`}
-      className="cartridge-link"
-      viewTransition
-    >
+    <Link to={to} className="cartridge-link" viewTransition onClick={onClick}>
       {card}
     </Link>
   );
