@@ -30,6 +30,8 @@ export type BrandName = keyof typeof BRANDS;
 
 export type Project = {
   id: number;
+  /** URL name, and the folder name in src/data/projects/ */
+  slug: string;
   title: string;
   description: string;
   brand: BrandName;
@@ -39,11 +41,14 @@ export type Project = {
   featured: boolean;
   video?: string;
   image?: string;
+  /** Top banner on the project page (image or .mp4/.webm). Falls back to video, then image. */
+  banner?: string;
 };
 
 export const projects: Project[] = [
   {
     id: 1,
+    slug: "pkmng5pc",
     title: "pkmng5pc",
     description: "Native PC recomp of Pokémon Gen 5 games.",
     brand: "C++",
@@ -51,9 +56,11 @@ export const projects: Project[] = [
     github: "https://github.com/R1ftzy/pkmng5pc",
     featured: true,
     video: "/videos/pkmng5pc.mp4",
+    banner: "/images/banners/pkmng5pc.png",
   },
   {
     id: 2,
+    slug: "rasterbator",
     title: "Rasterbator",
     description: "A Software rasterizer.",
     brand: "C",
@@ -64,6 +71,7 @@ export const projects: Project[] = [
   },
   {
     id: 3,
+    slug: "r1ytm",
     title: "r1ytm",
     description: "A modern skin for YouTube Music.",
     brand: "JS",
@@ -75,6 +83,7 @@ export const projects: Project[] = [
   },
   {
     id: 4,
+    slug: "missingno",
     title: "MissingNo",
     description: "A Game Boy emulator (WIP).",
     brand: "C",
@@ -85,6 +94,7 @@ export const projects: Project[] = [
   },
   {
     id: 5,
+    slug: "r1p-8",
     title: "R1P-8",
     description: "A Chip-8 interpreter.",
     brand: "C",
@@ -95,6 +105,7 @@ export const projects: Project[] = [
   },
   {
     id: 6,
+    slug: "r1sh",
     title: "R1sh_",
     description: "A POSIX shell.",
     brand: "C",
@@ -105,6 +116,7 @@ export const projects: Project[] = [
   },
   {
     id: 7,
+    slug: "r1fc",
     title: "R1FC",
     description: "image/video converter.",
     brand: "Rust",
@@ -115,6 +127,7 @@ export const projects: Project[] = [
   },
   {
     id: 8,
+    slug: "winfetch",
     title: "WinFetch",
     description: "A Win32 sysinfo tool.",
     brand: "C",
@@ -125,6 +138,7 @@ export const projects: Project[] = [
   },
   {
     id: 9,
+    slug: "simple-edit",
     title: "Simple Edit",
     description: "TUI text editor.",
     brand: "C",
@@ -135,6 +149,7 @@ export const projects: Project[] = [
   },
   {
     id: 10,
+    slug: "minesweeper",
     title: "Minesweeper",
     description: "TUI Minesweeper.",
     brand: "Go",
@@ -145,6 +160,7 @@ export const projects: Project[] = [
   },
   {
     id: 11,
+    slug: "lastfm-card",
     title: "Last.fm-card",
     description: "Now playing song card.",
     brand: "JS",

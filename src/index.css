@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Pixelify+Sans:wght@400..700&family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cascadia+Mono:wght@400;600;700&family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Pixelify+Sans:wght@400..700&family=Press+Start+2P&display=swap');
 
 :root {
   --bg: #0d0e0f;
@@ -115,6 +115,10 @@ section {
   align-items: center;
 
   padding: 1rem 5rem;
+
+  /* Own layer during page transitions, so the banner and cartridge
+     layers never draw over it (see "Opening a project" below). */
+  view-transition-name: navbar;
 }
 
 .navbar ul {
@@ -195,14 +199,25 @@ section {
   flex: 0 0 350px;
 }
 
+/* The heading and the cards share one set of columns, so "projects." lines up
+   with the left edge of the first card however many columns fit. */
 .projects {
   padding-inline: 5rem;
+
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 300px);
+  justify-content: center;
+  column-gap: 2rem;
+}
+
+.projects > h1,
+.projects-grid {
+  grid-column: 1 / -1;
 }
 
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, 300px);
-  justify-content: center;
+  grid-template-columns: subgrid;
   gap: 2rem;
   padding-block: 2rem;
 }
@@ -278,5 +293,94 @@ section {
 
   to {
     opacity: 1;
+  }
+}
+
+/* ========================= */
+/* Opening a project         */
+/* ========================= */
+
+/* Logarithmic feel: fast at the start, long slow settle (expo-out). */
+:root {
+  --ease-log: cubic-bezier(0.16, 1, 0.3, 1);
+  --open-ms: 800ms;
+}
+
+
+/* The cartridge slides from the grid into the sidebar slot. Old and new
+   snapshots look the same, so show only the new one (no double image). */
+/* The navbar is the same on every page: keep it on top of every other
+   transition layer, and show it as is (no fade). */
+::view-transition-group(navbar) {
+  z-index: 100;
+  animation: none;
+}
+
+::view-transition-old(navbar) {
+  display: none;
+}
+
+::view-transition-new(navbar) {
+  animation: none;
+}
+
+::view-transition-group(*.cartridge) {
+  z-index: 10; /* above the banner layer while it moves */
+  animation-duration: var(--open-ms);
+  animation-timing-function: var(--ease-log);
+}
+
+::view-transition-old(*.cartridge) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(*.cartridge) {
+  animation: none;
+}
+
+/* The page fades in while the card slides. */
+::view-transition-old(root) {
+  animation: fade-out 200ms ease-out both;
+}
+
+::view-transition-new(root) {
+  animation: fade-in var(--open-ms) var(--ease-log) both;
+}
+
+/* Banner fades in from a slight zoom, on the same curve. */
+::view-transition-old(pp-banner) {
+  animation: fade-out 200ms ease-out both;
+}
+
+/* Leaving for a page with no banner (Home, Projects…): the banner layer sits
+   above the new page, so any fade shows as a flash. Remove it at once. */
+::view-transition-old(pp-banner):only-child {
+  animation: none;
+  display: none;
+}
+
+::view-transition-new(pp-banner) {
+  animation: banner-in var(--open-ms) var(--ease-log) both;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
   }
 }

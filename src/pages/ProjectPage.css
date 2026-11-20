@@ -1,0 +1,418 @@
+/* ========================= */
+/* Project page layout       */
+/*  banner (top half)        */
+/*  left | body | right      */
+/* ========================= */
+
+/* Fallback only: ProjectPage.tsx measures the navbar and sets --nav-h on <html>,
+   which wins over this. (Setting it on .project-page would hide the measured value.) */
+:root {
+  --nav-h: 61px;
+}
+
+.project-page {
+  --left-w: 300px;
+  --right-w: 240px;
+}
+
+/* ---------- banner ---------- */
+
+.pp-banner {
+  --banner-h: max(50vh, 320px);
+
+  /* Starts at the very top of the page, under the navbar (pulled up by the
+     navbar's height), so --banner-h is the part you see below the navbar.
+     Scrolls up until only its bottom strip is left, behind the navbar
+     (the navbar blur shows it), then stays there while the content scrolls. */
+  margin-top: calc(-1 * var(--nav-h));
+  height: calc(var(--banner-h) + var(--nav-h));
+  position: sticky;
+  top: calc(-1 * var(--banner-h));
+  z-index: 1; /* body text passes under it, not over it */
+
+  overflow: hidden;
+  view-transition-name: pp-banner;
+  background: #151515;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.pp-banner img,
+.pp-banner video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.pp-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 55%, var(--bg));
+  pointer-events: none;
+}
+
+/* ---------- three columns ---------- */
+
+.pp-layout {
+  display: grid;
+  grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
+  gap: 3rem;
+  align-items: start;
+
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 3rem 4rem;
+}
+
+.pp-left,
+.pp-right {
+  position: sticky;
+  top: var(--nav-h);
+  max-height: calc(100vh - var(--nav-h));
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-block: 1.5rem;
+}
+
+.pp-left {
+  z-index: 2; /* above the banner while the cartridge reaches into it */
+
+  /* The column scrolls (overflow), which clips anything outside its box.
+     Widen the box by the cartridge's shadow on each side (negative margin,
+     same padding back), so the shadow is not cut off and the layout stays put. */
+  margin-inline: -40px;
+  padding-inline: 40px;
+}
+
+/* the card lifts on hover; keep it from being clipped by the column */
+.pp-cartridge {
+  padding-top: 10px;
+}
+
+.pp-title {
+  margin-top: 1.25rem;
+  font-family: "Press Start 2P", monospace; /* same as the name on the cartridge */
+  font-size: 1.3rem;
+  line-height: 1.3;
+  text-transform: uppercase;
+  word-break: break-word;
+}
+
+/* ---------- side navs (pages + contents) ---------- */
+
+.pp-pages,
+.pp-right nav {
+  margin-top: 1.5rem;
+}
+
+.pp-right nav {
+  margin-top: 0;
+}
+
+.pp-pages h2,
+.pp-right h2 {
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
+}
+
+.pp-pages ul,
+.pp-right ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.pp-pages a,
+.pp-right a {
+  display: block;
+  color: var(--muted);
+}
+
+.pp-pages a::before {
+  content: "– ";
+}
+
+.pp-pages a.active,
+.pp-right a.active {
+  color: var(--green);
+}
+
+.pp-pages a:hover,
+.pp-right a:hover {
+  color: var(--red);
+}
+
+.pp-right a {
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.pp-right .lvl-2 {
+  padding-left: 0.8rem;
+}
+
+.pp-right .lvl-3 {
+  padding-left: 1.6rem;
+}
+
+/* ---------- main body ---------- */
+
+.pp-body {
+  /* Own stacking layer: the sticky headings' z-index stays inside the body,
+     so everything here passes under the banner strip behind the navbar. */
+  position: relative;
+  z-index: 0;
+  padding-block: 2rem 6rem;
+  min-height: calc(100vh - var(--nav-h));
+}
+
+.project-missing {
+  min-height: 60vh;
+}
+
+/* ---------- markdown ---------- */
+
+/* Body text: Cascadia Mono. Headings (Press Start 2P) and code (JetBrains Mono)
+   set their own font. */
+.md-body {
+  font-family: "Cascadia Mono", ui-monospace, monospace;
+  font-size: 0.95rem;
+}
+
+.md-body p,
+.md-body li {
+  line-height: 1.7;
+}
+
+.md-body li + li {
+  margin-top: 0.5rem;
+}
+
+.md-body > * + *,
+.md-sec > * + * {
+  margin-top: 1rem;
+}
+
+/* Sections (from rehypeSections): spacing goes on the section, not the heading. */
+.md-body .md-sec {
+  padding-block: 0; /* index.css gives every <section> 4rem */
+}
+
+.md-body .md-sec-2 {
+  margin-top: 2.5rem;
+}
+
+.md-body .md-sec-3 {
+  margin-top: 2rem;
+}
+
+/* Sticky headings: each one stays at the top while its section is on screen,
+   stacked h1 > h2 > h3, and the next heading of its level pushes it out.
+   --stick-top: where the stack starts, 1rem under the navbar so the title
+   lines up with "Contents" on the right. */
+.md-body {
+  --stick-top: calc(var(--nav-h) + 1rem);
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3 {
+  position: sticky;
+  background: var(--bg);
+  padding-block: 0.5rem;
+}
+
+.md-body h1 {
+  top: var(--stick-top);
+  z-index: 3;
+}
+
+/* Covers the 1rem between the navbar and the stuck title, so text
+   does not show through there. */
+.md-body h1::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: calc(1rem + 1px);
+  background: var(--bg);
+}
+
+.md-body h2 {
+  top: calc(var(--stick-top) + var(--h1-h, 0px));
+  z-index: 2;
+  scroll-margin-top: calc(var(--stick-top) + var(--h1-h, 0px));
+}
+
+.md-body h3 {
+  top: calc(var(--stick-top) + var(--h1-h, 0px) + var(--h2-h, 0px));
+  z-index: 1;
+  scroll-margin-top: calc(var(--stick-top) + var(--h1-h, 0px) + var(--h2-h, 0px));
+}
+
+/* Under each heading, text fades out instead of being cut off in a hard
+   line. (Outside the stack the fade falls on the empty space below the heading.) */
+.md-body h1::after,
+.md-body h2::after,
+.md-body h3::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 0.9rem;
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+}
+
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  color: var(--green);
+  font-family: "Press Start 2P", monospace; /* same as the name on the cartridge */
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.md-body h1 {
+  font-size: 1.6rem;
+}
+
+.md-body h2 {
+  font-size: 1.15rem;
+}
+
+.md-body h3 {
+  font-size: 0.95rem;
+}
+
+.md-body h4 {
+  font-size: 0.8rem;
+  scroll-margin-top: calc(var(--stick-top) + var(--h1-h, 0px) + var(--h2-h, 0px) + 1rem);
+}
+
+.md-body a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.md-body a:hover {
+  color: var(--red);
+}
+
+.md-body ul,
+.md-body ol {
+  padding-left: 1.5rem;
+  line-height: 1.7;
+}
+
+.md-body li + li {
+  margin-top: 0.25rem;
+}
+
+.md-body code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.88em;
+  background: #1c1e1f;
+  border: 1px solid #2c2f30;
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+
+.md-body pre {
+  background: #151617;
+  border: 1px solid #2c2f30;
+  border-radius: 6px;
+  padding: 1rem;
+  overflow-x: auto;
+}
+
+.md-body pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.md-body blockquote {
+  border-left: 3px solid var(--green);
+  padding-left: 1rem;
+  color: var(--muted);
+}
+
+.md-body img,
+.md-body video {
+  max-width: 100%;
+  border-radius: 6px;
+}
+
+.md-body hr {
+  border: 0;
+  border-top: 1px solid #2a2a2a;
+  margin-block: 2rem;
+}
+
+.md-body table {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  overflow-x: auto;
+}
+
+.md-body th,
+.md-body td {
+  border: 1px solid #2c2f30;
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+}
+
+.md-body th {
+  background: #1a1c1d;
+}
+
+/* ---------- narrow screens: one column, nothing sticky ---------- */
+
+@media (max-width: 999px) {
+  .pp-banner {
+    --banner-h: max(35vh, 200px);
+  }
+
+  .pp-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0 1.25rem 3rem;
+  }
+
+  .pp-left,
+  .pp-right {
+    position: relative; /* keeps the cartridge above the banner */
+    max-height: none;
+    overflow: visible;
+  }
+
+  .pp-left {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .pp-cartridge {
+    max-width: 240px;
+    margin: -120px auto 0;
+  }
+
+  .pp-title {
+    text-align: center;
+  }
+
+  .pp-right {
+    display: none;
+  }
+}

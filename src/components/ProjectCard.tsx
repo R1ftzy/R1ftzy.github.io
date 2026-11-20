@@ -8,19 +8,21 @@ import "./ProjectCard.css";
 
 type ProjectCardProps = {
   project: Project;
+  /** false on the project page itself, where the card is not a link */
+  link?: boolean;
 };
 
-function ProjectCard({ project }: ProjectCardProps) {
+function ProjectCard({ project, link = true }: ProjectCardProps) {
   const brand = BRANDS[project.brand];
   const BrandIcon = brand.icon;
-  return (
-    <Link to={`/projects/${project.id}`} className="cartridge-link">
+  const card = (
       <article
         className="cartridge"
         style={
           {
             "--accent": brand.color,
             viewTransitionName: `project-${project.id}`,
+            viewTransitionClass: "cartridge",
           } as CSSProperties
         }
       >
@@ -92,6 +94,17 @@ function ProjectCard({ project }: ProjectCardProps) {
           </div>
         </div>
       </article>
+  );
+
+  if (!link) return card;
+
+  return (
+    <Link
+      to={`/projects/${project.slug}`}
+      className="cartridge-link"
+      viewTransition
+    >
+      {card}
     </Link>
   );
 }
