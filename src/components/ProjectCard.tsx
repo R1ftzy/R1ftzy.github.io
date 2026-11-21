@@ -1,9 +1,9 @@
 import type { CSSProperties, MouseEvent } from "react";
 import type { Project } from "../data/projects";
-import { BRANDS } from "../data/projects";
+import { BRANDS, bannerOf } from "../data/projects";
 import { FaGithub, FaArrowUpRightFromSquare } from "react-icons/fa6";
 import { Link, useNavigate } from "react-router-dom";
-import { setCardOrigin, WIDE_QUERY } from "../utils/cardOrigin";
+import { preloadBanner, setCardOrigin, WIDE_QUERY } from "../utils/cardOrigin";
 
 import "./ProjectCard.css";
 
@@ -112,7 +112,15 @@ function ProjectCard({ project, link = true }: ProjectCardProps) {
   if (!link) return card;
 
   return (
-    <Link to={to} className="cartridge-link" viewTransition onClick={onClick}>
+    <Link
+      to={to}
+      className="cartridge-link"
+      viewTransition
+      onClick={onClick}
+      onPointerEnter={() => preloadBanner(bannerOf(project))}
+      onPointerDown={() => preloadBanner(bannerOf(project))}
+      onFocus={() => preloadBanner(bannerOf(project))}
+    >
       {card}
     </Link>
   );

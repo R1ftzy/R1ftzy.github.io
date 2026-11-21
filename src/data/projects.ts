@@ -45,6 +45,9 @@ export type Project = {
   banner?: string;
 };
 
+/** The project page's banner: banner, else the card's video, else its image. */
+export const bannerOf = (p: Project) => p.banner ?? p.video ?? p.image;
+
 export const projects: Project[] = [
   {
     id: 1,

@@ -7,7 +7,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
-import { BRANDS, projects } from "../data/projects";
+import { BRANDS, bannerOf, projects } from "../data/projects";
 import { getProjectDocs } from "../data/projectDocs";
 import ProjectCard from "../components/ProjectCard";
 import rehypeSections from "../utils/rehypeSections";
@@ -17,6 +17,17 @@ import "./ProjectPage.css";
 
 /** How far (px) the cartridge reaches up into the banner before you scroll. */
 const OVERLAP = 200;
+
+// Opening a project. Wide: the cartridge drops into the pocket at INSERT_AT
+// (for INSERT_MS). Small: the card grows into the banner (GROW_S), waits, slides
+// out (SLIDE_S). In both, the banner's screen switches on only once the banner
+// has loaded AND the animation got there, so the loading is never seen.
+const INSERT_AT = 750;
+const INSERT_MS = 140;
+const GROW_S = 0.66;
+const SLIDE_S = 0.45;
+/** Switch the screen on anyway after this long (a broken or very slow banner). */
+const BOOT_TIMEOUT = 4000;
 
 type Heading = { id: string; text: string; level: number };
 
@@ -69,6 +80,13 @@ function ProjectPage() {
 
   // Small windows: a real card grows from where it was clicked into the banner.
   const [grow, setGrow] = useState<{ from: DOMRect; to: DOMRect } | null>(null);
+  const [growPhase, setGrowPhase] = useState<"expand" | "wait" | "slide">("expand");
+
+  // The screen switches on when the banner is ready AND the animation reached
+  // that point (gate): the cartridge landed (wide) or the card filled the banner (small).
+  const [mediaReady, setMediaReady] = useState(false);
+  const [gate, setGate] = useState(false);
+  const screenOn = mediaReady && gate;
 
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState("");
@@ -148,10 +166,43 @@ function ProjectPage() {
 
     const from = takeCardOrigin();
     const banner = bannerRef.current;
-    if (from && banner && !window.matchMedia(WIDE_QUERY).matches) {
-      setGrow({ from, to: banner.getBoundingClientRect() });
+    const wide = window.matchMedia(WIDE_QUERY).matches;
+    const timers: number[] = [];
+
+    // banner: not ready until it loads (or is already in the cache)
+    setMediaReady(false);
+    const img = banner?.querySelector("img");
+    if (!banner?.querySelector("img, video") || (img?.complete && img.naturalWidth)) {
+      setMediaReady(true);
     }
+    timers.push(window.setTimeout(() => setMediaReady(true), BOOT_TIMEOUT));
+
+    // gate: when the animation is ready for the screen
+    setGate(false);
+    if (from && banner && !wide) {
+      setGrow({ from, to: banner.getBoundingClientRect() });
+      setGrowPhase("expand"); // opens the gate when the card fills the banner
+    } else if (wide) {
+      timers.push(window.setTimeout(() => setGate(true), INSERT_AT + INSERT_MS));
+    } else {
+      setGate(true);
+    }
+    return () => timers.forEach(clearTimeout);
   }, [slug]);
+
+  // Small windows: the grown card waits over the banner until the screen is on.
+  useEffect(() => {
+    if (grow && growPhase === "wait" && screenOn) setGrowPhase("slide");
+  }, [grow, growPhase, screenOn]);
+
+  const onBannerLoaded = (e: { currentTarget: HTMLImageElement | HTMLVideoElement }) => {
+    const el = e.currentTarget;
+    if (el instanceof HTMLImageElement) {
+      el.decode().catch(() => {}).finally(() => setMediaReady(true)); // decoded, not just downloaded
+    } else {
+      setMediaReady(true);
+    }
+  };
 
   // New page in the same project: if the banner is already gone, keep it gone
   // and show the top of the new page.
@@ -232,7 +283,7 @@ function ProjectPage() {
     );
   }
 
-  const banner = project.banner ?? project.video ?? project.image;
+  const banner = bannerOf(project);
   const base = `/projects/${project.slug}`;
 
   // Relative links in markdown ("changelog", "01-changelog.md", "index.md#setup")
@@ -338,7 +389,10 @@ function ProjectPage() {
   };
 
   return (
-    <div className={`project-page${grow ? " is-growing" : ""}`}>
+    <div
+      className={`project-page${grow ? " is-growing" : ""}${screenOn ? " screen-on" : ""}`}
+      style={{ "--insert-at": `${INSERT_AT}ms`, "--insert-ms": `${INSERT_MS}ms` } as CSSProperties}
+    >
       {grow && (
         <motion.div
           className="pp-grow"
@@ -349,35 +403,52 @@ function ProjectPage() {
             width: grow.from.width,
             height: grow.from.height,
           }}
-          animate={{
-            x: [grow.from.left, grow.to.left, grow.to.left],
-            y: [grow.from.top, grow.to.top, grow.to.top - grow.to.height - 40],
-            width: [grow.from.width, grow.to.width, grow.to.width],
-            height: [grow.from.height, grow.to.height, grow.to.height],
+          animate={
+            growPhase === "slide"
+              ? { y: grow.to.top - grow.to.height - 40 }
+              : { x: grow.to.left, y: grow.to.top, width: grow.to.width, height: grow.to.height }
+          }
+          transition={
+            growPhase === "slide"
+              ? { duration: SLIDE_S, ease: [0.55, 0, 1, 0.45] } // starts slow, leaves fast
+              : { duration: GROW_S, ease: [0.16, 1, 0.3, 1] } // same curve as the wide slide
+          }
+          onAnimationComplete={() => {
+            if (growPhase === "expand") {
+              setGrowPhase("wait");
+              setGate(true);
+            } else if (growPhase === "slide") {
+              setGrow(null);
+            }
           }}
-          transition={{
-            duration: 1.1,
-            times: [0, 0.6, 1],
-            ease: [
-              [0.16, 1, 0.3, 1], // grow: same curve as the wide-window slide (--ease-log)
-              [0.55, 0, 1, 0.45], // slide out: starts slow, leaves fast
-            ],
-          }}
-          onAnimationComplete={() => setGrow(null)}
         >
           <ProjectCard project={project} link={false} />
         </motion.div>
       )}
 
       <div className="pp-banner" ref={bannerRef}>
-        {/* The "screen". key: a new project remounts it, so the CRT boot plays again
-            (wide windows, ProjectPage.css), but not when you change page in a project. */}
+        {/* The "screen": black until .screen-on, then it boots (CRT on wide windows).
+            key: a new project remounts it, so it boots again, but not when you change
+            page inside a project. */}
         <div className="pp-screen" key={project.slug}>
           {banner &&
             (isVideo(banner) ? (
-              <video autoPlay muted loop playsInline src={banner} />
+              <video
+                autoPlay
+                muted
+                loop
+                playsInline
+                src={banner}
+                onLoadedData={onBannerLoaded}
+                onError={() => setMediaReady(true)}
+              />
             ) : (
-              <img src={banner} alt="" />
+              <img
+                src={banner}
+                alt=""
+                onLoad={onBannerLoaded}
+                onError={() => setMediaReady(true)}
+              />
             ))}
         </div>
       </div>

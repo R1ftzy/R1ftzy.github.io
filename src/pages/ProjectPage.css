@@ -175,20 +175,15 @@
   animation: fade-in 800ms var(--ease-log) both;
 }
 
-/* The banner stays black until the card has grown to fill it (0.6 × 1.1s in
-   ProjectPage.tsx), then shows under the card as it slides away. */
-.project-page.is-growing .pp-screen {
-  animation: screen-on 1ms linear 660ms both;
+/* The banner's screen is black until .screen-on (ProjectPage.tsx): the banner
+   has loaded AND the opening animation reached that point. Small windows: it
+   then shows under the grown card, which slides away. Wide: it boots (below). */
+.project-page:not(.screen-on) .pp-screen {
+  opacity: 0;
 }
 
-@keyframes screen-on {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+.project-page.screen-on .pp-screen {
+  animation: fade-in 200ms ease-out both;
 }
 
 /* the card lifts on hover; keep it from being clipped by the column */
@@ -245,10 +240,10 @@
    boots like a CRT. The screen stays black until then, which hides a banner
    that is still loading. */
 @media (min-width: 1000px) {
+  /* --insert-at (when the drop starts) and --insert-ms (the drop) come from
+     INSERT_AT / INSERT_MS in ProjectPage.tsx, which also times the screen. */
   .project-page {
     --insert-lift: 56px; /* how far above the pocket the cartridge waits */
-    --insert-at: 750ms; /* the drop starts (after the slide in + a short hold) */
-    --insert-ms: 140ms; /* the drop */
     --impact-at: calc(var(--insert-at) + var(--insert-ms));
   }
 
@@ -264,14 +259,18 @@
     animation: pocket-thud 260ms ease-out var(--impact-at) both;
   }
 
-  /* the pocket's line lights up with the boot, then stays on like a power light */
-  .pp-pocket::before {
-    animation: pocket-light 900ms linear var(--impact-at) both;
+  /* The boot and the pocket light start when the screen switches on: on impact,
+     or later if the banner is still loading (the screen stays black until then). */
+  .screen-on .pp-pocket::before {
+    animation: pocket-light 900ms linear both;
   }
 
   .pp-screen {
     transform-origin: center;
-    animation: crt-on 900ms linear var(--impact-at) both;
+  }
+
+  .project-page.screen-on .pp-screen {
+    animation: crt-on 900ms linear both;
   }
 
   /* the bright line / flash, scaled with the screen */
@@ -282,7 +281,11 @@
     z-index: 1;
     background: #eafff2;
     pointer-events: none;
-    animation: crt-glow 900ms linear var(--impact-at) both;
+    opacity: 0;
+  }
+
+  .screen-on .pp-screen::before {
+    animation: crt-glow 900ms linear both;
   }
 
   /* scanlines, fading away after the boot */
@@ -293,7 +296,10 @@
     z-index: 1;
     background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.35) 2px 3px);
     pointer-events: none;
-    animation: scan-out 1400ms ease-out calc(var(--impact-at) + 500ms) both;
+  }
+
+  .screen-on .pp-screen::after {
+    animation: scan-out 1400ms ease-out 500ms both;
   }
 }
 
@@ -438,7 +444,7 @@
 
   /* no flicker: the light is simply on */
   .pp-pocket::before {
-    animation: none;
+    animation: none !important;
     background: var(--accent);
     box-shadow: 0 0 6px 1px color-mix(in srgb, var(--accent) 60%, transparent);
   }
