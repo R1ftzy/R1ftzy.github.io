@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
 import { FaArrowUpRightFromSquare, FaGithub } from "react-icons/fa6";
 import { motion, useMotionValue, useMotionValueEvent, useScroll } from "motion/react";
@@ -7,7 +7,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
-import { projects } from "../data/projects";
+import { BRANDS, projects } from "../data/projects";
 import { getProjectDocs } from "../data/projectDocs";
 import ProjectCard from "../components/ProjectCard";
 import rehypeSections from "../utils/rehypeSections";
@@ -370,18 +370,29 @@ function ProjectPage() {
       )}
 
       <div className="pp-banner" ref={bannerRef}>
-        {banner &&
-          (isVideo(banner) ? (
-            <video autoPlay muted loop playsInline src={banner} />
-          ) : (
-            <img src={banner} alt="" />
-          ))}
+        {/* The "screen". key: a new project remounts it, so the CRT boot plays again
+            (wide windows, ProjectPage.css), but not when you change page in a project. */}
+        <div className="pp-screen" key={project.slug}>
+          {banner &&
+            (isVideo(banner) ? (
+              <video autoPlay muted loop playsInline src={banner} />
+            ) : (
+              <img src={banner} alt="" />
+            ))}
+        </div>
       </div>
 
       <div className={`pp-layout${leftHidden ? " left-hidden" : ""}`}>
         <motion.aside className="pp-left" style={{ y: asideY }}>
-          <div className="pp-cartridge">
+          {/* key: the insert animation plays again for each new project */}
+          {/* --accent: the pocket's light glows in the cartridge's colour */}
+          <div
+            className="pp-cartridge"
+            key={project.slug}
+            style={{ "--accent": BRANDS[project.brand].color } as CSSProperties}
+          >
             <ProjectCard project={project} link={false} />
+            <div className="pp-pocket" aria-hidden />
           </div>
 
           <h1 className="pp-title">{project.title}</h1>
