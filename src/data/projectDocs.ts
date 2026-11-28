@@ -5,11 +5,16 @@
 // - Pages are sorted by file name. An optional "NN-" prefix sets the order and is
 //   removed from the URL and the label: "01-changelog.md" -> /changelog, "Changelog".
 
-const files = import.meta.glob("./projects/*/*.md", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-}) as Record<string, string>;
+// The markdown pages are not live yet. While this is false they are left out of
+// the build entirely (not just hidden), and every project page shows a WIP
+// notice instead (ProjectPage.tsx). Set to true to publish them.
+export const DOCS_LIVE = false;
+
+const files = (
+  DOCS_LIVE
+    ? import.meta.glob("./projects/*/*.md", { query: "?raw", import: "default", eager: true })
+    : {}
+) as Record<string, string>;
 
 export type DocPage = {
   /** URL part; "" for index.md */

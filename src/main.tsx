@@ -11,8 +11,15 @@ import Projects from "./pages/Projects";
 import ProjectPage from "./pages/ProjectPage";
 import Contacts from "./pages/Contacts";
 import { installInterruptibleTransitions } from "./utils/interruptibleTransitions";
+import { loadActivity } from "./utils/githubActivity";
 
 installInterruptibleTransitions();
+// start fetching the GitHub calendar now, so it is ready when Home shows it
+loadActivity().catch(() => {});
+
+// --page-w: the page's width without the scrollbar (index.css: .featured-shadow)
+const html = document.documentElement;
+new ResizeObserver(() => html.style.setProperty("--page-w", `${html.clientWidth}px`)).observe(html);
 
 const router = createBrowserRouter([
   {

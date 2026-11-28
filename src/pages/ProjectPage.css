@@ -227,6 +227,459 @@
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
+/* ---------- full view ----------
+   .is-full (ProjectPage.tsx): the banner grows to fill the window below the
+   navbar, pushing the page down; the viewer shows the art uncropped, or the
+   demo. The cartridge sits pushed deeper in its pocket while it is open. */
+
+.pp-banner {
+  cursor: zoom-in;
+  transition: height 650ms var(--ease-log);
+}
+
+/* 72px short of the window, so the top of the pushed-down section (and the
+   cartridge, to eject it) peeks out under the screen */
+.project-page.is-full .pp-banner {
+  --full-h: calc(100vh - 72px);
+  height: var(--full-h);
+  top: calc(var(--nav-h) - var(--full-h)); /* still scrolls away to a strip, as before */
+  cursor: default;
+}
+
+.pp-banner::after {
+  transition: opacity 300ms ease;
+}
+
+.project-page.is-full .pp-banner::after {
+  opacity: 0; /* no fade to the page while it is the main screen */
+}
+
+/* No background of its own: the live banner (the screen) shows through. */
+.pp-viewer {
+  outline: none; /* focused only to take the keyboard */
+  position: absolute;
+  inset: var(--nav-h) 0 0 0; /* the part below the navbar */
+  z-index: 3;
+}
+
+.pp-art,
+.pp-demo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* the other art (not the banner): over the screen, on black */
+.pp-art {
+  background: #000;
+  animation: fade-in 250ms ease-out both;
+}
+
+/* Fill (default): the art fills the screen, cropped at the edges.
+   FIT (.is-fit): the whole art, with black bars (like a TV), below the navbar. */
+.pp-art img,
+.pp-art video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-page.is-fit .pp-art img,
+.project-page.is-fit .pp-art video,
+.project-page.is-fit .pp-screen img,
+.project-page.is-fit .pp-screen video {
+  object-fit: contain;
+}
+
+.project-page.is-fit .pp-screen {
+  top: var(--nav-h); /* the whole image below the navbar, not under it */
+}
+
+/* corner buttons: ART / DEMO and ✕ */
+.pp-viewer-bar {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pp-viewer button {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.pp-viewer button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.pp-viewer-modes {
+  display: flex;
+}
+
+.pp-viewer-modes button {
+  border-radius: 0;
+}
+
+.pp-viewer-modes button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.pp-viewer-modes button:last-child {
+  border-radius: 0 4px 4px 0;
+  border-left: 0;
+}
+
+.pp-viewer-modes button.active {
+  color: #000;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* the fit / fill icon button: square, icon centred */
+.pp-viewer .pp-viewer-fit {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+/* ◄ 1 / 2 ► */
+.pp-art-nav {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.6rem;
+  color: var(--text);
+}
+
+/* demo: title screen with the banner as menu art */
+.pp-viewer .pp-demo-title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.6); /* dims the live banner behind */
+  cursor: pointer;
+  animation: fade-in 250ms ease-out both;
+}
+
+.pp-demo-name {
+  position: relative;
+  font-family: "Press Start 2P", monospace;
+  font-size: clamp(1.4rem, 4vw, 3rem);
+  color: var(--accent);
+  text-transform: uppercase;
+  text-shadow: 0 4px 0 #000;
+  text-align: center;
+}
+
+.pp-demo-start,
+.pp-demo-mobile {
+  position: relative;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.9rem;
+  color: var(--text);
+  text-shadow: 0 2px 0 #000;
+}
+
+.pp-demo-start {
+  animation: blink 1s steps(1) infinite;
+}
+
+.pp-demo-mobile {
+  display: none;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.pp-demo-empty {
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  background: #000;
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  text-align: center;
+  padding: 1rem;
+}
+
+.pp-demo-empty .pp-demo-name {
+  font-size: clamp(1rem, 2.5vw, 1.6rem);
+}
+
+.pp-demo-empty p {
+  font-family: "Cascadia Mono", ui-monospace, monospace;
+  color: var(--muted);
+}
+
+.pp-demo-frame {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.pp-demo-controls {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  font-family: "Cascadia Mono", ui-monospace, monospace;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: rgba(0, 0, 0, 0.6);
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+}
+
+/* small windows: no demo yet, the title says so */
+@media (max-width: 999px) {
+  .pp-demo-start,
+  .pp-demo-controls {
+    display: none;
+  }
+
+  .pp-demo-mobile {
+    display: block;
+  }
+
+  .pp-viewer .pp-demo-title {
+    cursor: default;
+    pointer-events: none;
+  }
+}
+
+/* ---------- pushing the cartridge ---------- */
+
+.pp-cartridge {
+  cursor: pointer;
+}
+
+.pp-cartridge:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 8px;
+}
+
+/* Pointing at the cartridge lifts it a little. Clicking it (ProjectPage.tsx,
+   pushCartridge) lifts it higher, holds, and jams it down hard; on impact the
+   pocket thuds and the full view opens, with the cartridge 12px deeper in the
+   pocket. Clicking again pops it up and closes the full view. */
+.pp-cartridge .cartridge {
+  transition:
+    top 160ms cubic-bezier(0.55, 0, 1, 0.45),
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.pp-cartridge .cartridge:hover {
+  transform: translateY(-8px);
+}
+
+.project-page.is-full .pp-cartridge .cartridge {
+  top: 12px;
+}
+
+.pp-jam,
+.pp-jam-card {
+  position: relative;
+}
+
+/* during the click animations the hover lift is part of the keyframes */
+.pp-jam[class*="is-jam-"] .cartridge {
+  transform: none;
+  transition: top 160ms cubic-bezier(0.55, 0, 1, 0.45);
+}
+
+.pp-jam.is-jam-in .pp-jam-card {
+  animation: cart-jam 420ms linear both;
+}
+
+
+/* On impact, light rises out of the slot: a cone in the accent colour, narrow
+   at the slot and widening upward, over the cartridge. Its own element, so
+   the cartridge's animations are not touched (replacing them restarted the
+   drop-in). */
+.pp-glow {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  bottom: calc(10% - 4px); /* from the pocket's mouth */
+  height: 92%; /* up the whole face of the cartridge (the column clips above it) */
+  z-index: 1; /* over the cartridge, under the pocket */
+  filter: blur(7px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: bottom;
+}
+
+.pp-glow-beam {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(5% 100%, 95% 100%, 100% 0, 0 0);
+  background: linear-gradient(
+    to top,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 75%, transparent) 30%,
+    color-mix(in srgb, var(--accent) 35%, transparent) 70%,
+    transparent
+  );
+}
+
+.pp-jam.is-glowing .pp-glow {
+  animation: slot-light 1400ms ease-out 290ms both; /* 290ms = the impact */
+}
+
+@keyframes slot-light {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+
+  8% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  35% {
+    opacity: 0.85;
+    transform: scaleY(1.05);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleY(1.1);
+  }
+}
+
+.pp-jam.is-jam-in {
+  animation: jam-thud 240ms ease-out 290ms both; /* 290ms = the impact */
+}
+
+.pp-jam.is-jam-out .pp-jam-card {
+  animation: cart-eject 260ms ease-out both;
+}
+
+/* from the hover lift: up, hold, slam past the seat, bounce, settle */
+@keyframes cart-jam {
+  0% {
+    transform: translateY(-8px);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  30% {
+    transform: translateY(-20px);
+  }
+
+  50% {
+    transform: translateY(-20px);
+    animation-timing-function: cubic-bezier(0.7, 0, 1, 0.5); /* accelerates into the pocket */
+  }
+
+  69% {
+    transform: translateY(4px);
+    animation-timing-function: ease-out;
+  }
+
+  82% {
+    transform: translateY(-2px);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes jam-thud {
+  0% {
+    translate: 0 0;
+  }
+
+  25% {
+    translate: 0 6px;
+  }
+
+  55% {
+    translate: 0 -2px;
+  }
+
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes cart-eject {
+  0% {
+    transform: translateY(0);
+  }
+
+  45% {
+    transform: translateY(-18px);
+  }
+
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* while the full view is open the pocket light pulses (running) */
+.pp-pocket::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 14px 3px var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.project-page.is-full .pp-pocket::after {
+  animation: pocket-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pocket-pulse {
+  50% {
+    opacity: 0.9;
+  }
+}
+
 /* ---------- the banner's "screen" ---------- */
 
 .pp-screen {
@@ -431,6 +884,9 @@
 @media (prefers-reduced-motion: reduce) {
   .pp-cartridge,
   .pp-cartridge .cartridge,
+  .pp-jam,
+  .pp-jam-card,
+  .pp-glow,
   .pp-screen,
   .pp-screen::before,
   .pp-screen::after {

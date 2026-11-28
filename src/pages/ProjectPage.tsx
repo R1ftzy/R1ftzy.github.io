@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties } from "react";
-import { Link, NavLink, useParams } from "react-router-dom";
+import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { FaArrowUpRightFromSquare, FaGithub } from "react-icons/fa6";
-import { motion, useMotionValue, useMotionValueEvent, useScroll } from "motion/react";
+import { animate, motion, useMotionValue, useMotionValueEvent, useScroll } from "motion/react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
 
-import { BRANDS, bannerOf, projects } from "../data/projects";
-import { getProjectDocs } from "../data/projectDocs";
+import { BRANDS, artOf, bannerOf, projects } from "../data/projects";
+import { getProjectDocs, type DocPage } from "../data/projectDocs";
 import ProjectCard from "../components/ProjectCard";
 import rehypeSections from "../utils/rehypeSections";
 import { takeCardOrigin, WIDE_QUERY } from "../utils/cardOrigin";
@@ -22,10 +22,15 @@ const OVERLAP = 200;
 // (for INSERT_MS). Small: the card grows into the banner (GROW_S), waits, slides
 // out (SLIDE_S). In both, the banner's screen switches on only once the banner
 // has loaded AND the animation got there, so the loading is never seen.
-const INSERT_AT = 750;
+const INSERT_AT = 480; // just after the slide in (--open-ms in index.css)
 const INSERT_MS = 140;
 const GROW_S = 0.66;
 const SLIDE_S = 0.45;
+/** Clicking the cartridge takes you back to the Projects grid (the cartridge
+ *  flies back into its slot) instead of opening the full view, while the project
+ *  pages are still WIP. The banner still opens the full view. Set to false to
+ *  make the cartridge open the full view again. */
+const CARTRIDGE_TO_GRID = true;
 /** Switch the screen on anyway after this long (a broken or very slow banner). */
 const BOOT_TIMEOUT = 4000;
 
@@ -40,6 +45,9 @@ const PIXELS = {
   right: [".##....", "..##...", "...##..", "....##.", "...##..", "..##...", ".##...."],
   hash: ["..#.#..", "..#.#..", "#######", "..#.#..", "#######", "..#.#..", "..#.#.."],
   menu: [".......", "#######", ".......", "#######", ".......", "#######", "......."],
+  // corners pointing in / out
+  contract: [".#...#.", "##...##", ".......", ".......", ".......", "##...##", ".#...#."],
+  expand: ["##...##", "#.....#", ".......", ".......", ".......", "#.....#", "##...##"],
 };
 
 function PixelIcon({ name, className }: { name: keyof typeof PIXELS; className?: string }) {
@@ -71,9 +79,20 @@ const rehypeMarkTitle = () => (tree: HastNode) => {
 
 function ProjectPage() {
   const { slug = "", page = "" } = useParams();
+  const navigate = useNavigate();
   const project = projects.find((p) => p.slug === slug);
   const docs = getProjectDocs(slug);
-  const doc = docs.find((d) => d.slug === page.toLowerCase());
+  // No pages for this project (or the pages are not live yet: DOCS_LIVE in
+  // projectDocs.ts): show a WIP notice, through the same markdown as a page, so
+  // the title, its buttons and the contents map work as on any page.
+  const doc: DocPage | undefined =
+    docs.length === 0 && project
+      ? {
+          slug: "",
+          label: "Overview",
+          content: `# ${project.title}\n\n**WIP.** This page is still being written.\n\n${project.description}`,
+        }
+      : docs.find((d) => d.slug === page.toLowerCase());
 
   const bannerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLElement>(null);
@@ -87,6 +106,75 @@ function ProjectPage() {
   const [mediaReady, setMediaReady] = useState(false);
   const [gate, setGate] = useState(false);
   const screenOn = mediaReady && gate;
+
+  // ---- full view: the screen grows to fill the window, pushing the page down ----
+  // Click the banner: the art, uncropped. Push the cartridge: the demo if the
+  // project has one, else the art. Esc, ✕ or the cartridge again closes it.
+  const [full, setFull] = useState<"art" | "demo" | null>(null);
+  const [artIndex, setArtIndex] = useState(0);
+  const [demoStarted, setDemoStarted] = useState(false);
+  // FIT: show the whole art (black bars) instead of filling the screen (cropped)
+  const [fit, setFit] = useState(false);
+  const art = project ? artOf(project) : [];
+
+  const openFull = (mode: "art" | "demo") => {
+    setFull(mode);
+    setArtIndex(0);
+    setDemoStarted(false);
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const closeFull = () => setFull(null);
+  // Clicking the cartridge: "in" = lift, hold, jam down hard, and on impact the
+  // full view opens; "out" = it pops up and the full view closes.
+  const JAM_IMPACT = 290; // ms into the jam (ProjectPage.css: cart-jam, 70% of 420ms)
+  const [jam, setJam] = useState<"in" | "out" | null>(null);
+  const [glow, setGlow] = useState(false); // light from the slot, longer than the jam
+  const jamTimers = useRef<number[]>([]);
+  useEffect(() => () => jamTimers.current.forEach(clearTimeout), []);
+
+  const pushCartridge = () => {
+    if (jam) return;
+    const later = (ms: number, fn: () => void) => jamTimers.current.push(window.setTimeout(fn, ms));
+    if (full) {
+      setJam("out");
+      closeFull();
+      later(260, () => setJam(null));
+    } else {
+      if (CARTRIDGE_TO_GRID) {
+        navigate("/projects", { viewTransition: true });
+        return;
+      }
+      setJam("in");
+      setGlow(true);
+      later(JAM_IMPACT, () => openFull(project?.play ? "demo" : "art"));
+      later(440, () => setJam(null));
+      later(JAM_IMPACT + 1400 + 50, () => setGlow(false)); // after the light from the slot fades (ProjectPage.css: slot-light)
+    }
+  };
+
+  // Opening the full view (or switching ART / DEMO) moves keyboard focus into it,
+  // onto PRESS START or the viewer, so Enter presses START instead of the cartridge.
+  const viewerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!full) return;
+    const v = viewerRef.current;
+    (v?.querySelector<HTMLElement>(".pp-demo-title") ?? v)?.focus({ preventScroll: true });
+  }, [full]);
+
+  // keys in the full view: Esc closes, ← → change art (Enter: the focused button)
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeFull();
+      else if (full === "art" && (e.key === "f" || e.key === "F")) setFit((v) => !v);
+      else if (full === "art" && art.length > 1 && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
+        const step = e.key === "ArrowRight" ? 1 : -1;
+        setArtIndex((i) => (i + step + art.length) % art.length);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [full, art.length]);
 
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState("");
@@ -134,10 +222,25 @@ function ProjectPage() {
     return Math.max(banner - nav, 1);
   };
 
+  // In the full view the cartridge does not reach up into the screen (it would
+  // cover the art): it sits below it, its top peeking out under the screen.
+  const fullRef = useRef(false);
+  useLayoutEffect(() => {
+    fullRef.current = !!full;
+  }, [full]);
+  const asideTarget = () => {
+    const wide = window.matchMedia(WIDE_QUERY).matches;
+    const progress = Math.min(window.scrollY / bannerTravel(), 1);
+    return wide && !fullRef.current ? -OVERLAP * (1 - progress) : 0;
+  };
+  useEffect(() => {
+    animate(asideY, asideTarget(), { duration: 0.65, ease: [0.16, 1, 0.3, 1] });
+  }, [full]);
+
   const updateAsideY = () => {
     const wide = window.matchMedia(WIDE_QUERY).matches;
     const progress = Math.min(window.scrollY / bannerTravel(), 1);
-    asideY.set(wide ? -OVERLAP * (1 - progress) : 0);
+    asideY.set(wide && !fullRef.current ? -OVERLAP * (1 - progress) : 0);
   };
 
   useMotionValueEvent(scrollY, "change", updateAsideY);
@@ -168,6 +271,9 @@ function ProjectPage() {
     const banner = bannerRef.current;
     const wide = window.matchMedia(WIDE_QUERY).matches;
     const timers: number[] = [];
+
+    setFull(null); // a new project starts with the normal banner
+    setFit(false);
 
     // banner: not ready until it loads (or is already in the cache)
     setMediaReady(false);
@@ -231,7 +337,7 @@ function ProjectPage() {
     );
     setHeadings(found);
     setActiveId(found[0]?.id ?? "");
-  }, [doc]);
+  }, [doc?.content]);
 
   // Sticky headings stack under each other: h2 sticks below the h1, h3 below both.
   // Their heights go into --h1-h / --h2-h on the body.
@@ -248,7 +354,7 @@ function ProjectPage() {
     const ro = new ResizeObserver(measure);
     ro.observe(body);
     return () => ro.disconnect();
-  }, [doc]);
+  }, [doc?.content]);
 
   // Active heading = last one that has passed the top of the screen.
   useEffect(() => {
@@ -390,7 +496,7 @@ function ProjectPage() {
 
   return (
     <div
-      className={`project-page${grow ? " is-growing" : ""}${screenOn ? " screen-on" : ""}`}
+      className={`project-page${grow ? " is-growing" : ""}${screenOn ? " screen-on" : ""}${full ? " is-full" : ""}${full === "art" && fit ? " is-fit" : ""}`}
       style={{ "--insert-at": `${INSERT_AT}ms`, "--insert-ms": `${INSERT_MS}ms` } as CSSProperties}
     >
       {grow && (
@@ -404,8 +510,10 @@ function ProjectPage() {
             height: grow.from.height,
           }}
           animate={
+            // every value in both steps: motion animates a value left out back to
+            // its starting value (here the card's size), which made it shrink
             growPhase === "slide"
-              ? { y: grow.to.top - grow.to.height - 40 }
+              ? { x: grow.to.left, y: grow.to.top - grow.to.height - 40, width: grow.to.width, height: grow.to.height }
               : { x: grow.to.left, y: grow.to.top, width: grow.to.width, height: grow.to.height }
           }
           transition={
@@ -426,7 +534,18 @@ function ProjectPage() {
         </motion.div>
       )}
 
-      <div className="pp-banner" ref={bannerRef}>
+      <div
+        className="pp-banner"
+        ref={bannerRef}
+        style={{ "--accent": BRANDS[project.brand].color } as CSSProperties}
+        {...(!full && {
+          role: "button",
+          tabIndex: 0,
+          "aria-label": "Open the full view",
+          onClick: () => openFull("art"),
+          onKeyDown: (e: { key: string }) => e.key === "Enter" && openFull("art"),
+        })}
+      >
         {/* The "screen": black until .screen-on, then it boots (CRT on wide windows).
             key: a new project remounts it, so it boots again, but not when you change
             page inside a project. */}
@@ -451,19 +570,143 @@ function ProjectPage() {
               />
             ))}
         </div>
+
+        {full && (
+          <div className="pp-viewer" ref={viewerRef} tabIndex={-1}>
+            {/* art 1 is the banner itself: the live screen behind just grows, nothing
+                new loads. Only the other art is drawn here, over it. */}
+            {full === "art" ? (
+              artIndex > 0 && (
+              <div className="pp-art" key={art[artIndex]}>
+                {isVideo(art[artIndex]) ? (
+                  <video autoPlay muted loop playsInline src={art[artIndex]} />
+                ) : (
+                  <img src={art[artIndex]} alt={`${project.title} art ${artIndex + 1}`} />
+                )}
+              </div>
+              )
+            ) : (
+              <div className="pp-demo">
+                {!demoStarted ? (
+                  // title screen: the live banner behind, dimmed, as menu art
+                  <button type="button" className="pp-demo-title" onClick={() => setDemoStarted(true)}>
+                    <span className="pp-demo-name">{project.title}</span>
+                    <span className="pp-demo-start">PRESS START</span>
+                    <span className="pp-demo-mobile">BEST ON DESKTOP</span>
+                  </button>
+                ) : project.play?.src ? (
+                  <iframe className="pp-demo-frame" src={project.play.src} title={`${project.title} demo`} />
+                ) : (
+                  <div className="pp-demo-empty">
+                    <span className="pp-demo-name">NO WEB BUILD YET</span>
+                    <p>The browser version of {project.title} is on its way.</p>
+                    <button type="button" onClick={() => setDemoStarted(false)}>
+                      ◄ BACK TO TITLE
+                    </button>
+                  </div>
+                )}
+                {project.play?.controls && <div className="pp-demo-controls">{project.play.controls}</div>}
+              </div>
+            )}
+
+            <div className="pp-viewer-bar">
+              {project.play && (
+                <div className="pp-viewer-modes" role="group" aria-label="Show">
+                  <button
+                    type="button"
+                    className={full === "art" ? "active" : ""}
+                    onClick={() => setFull("art")}
+                  >
+                    ART
+                  </button>
+                  <button
+                    type="button"
+                    className={full === "demo" ? "active" : ""}
+                    onClick={() => {
+                      setFull("demo");
+                      setDemoStarted(false);
+                    }}
+                  >
+                    DEMO
+                  </button>
+                </div>
+              )}
+              {full === "art" && (
+                <button
+                  type="button"
+                  className="pp-viewer-fit"
+                  aria-pressed={fit}
+                  aria-label={fit ? "Fill the screen (F)" : "Show the whole image (F)"}
+                  title={fit ? "Fill the screen (F)" : "Show the whole image (F)"}
+                  onClick={() => setFit((v) => !v)}
+                >
+                  {/* filling: contract to fit / fitted: expand to fill */}
+                  <PixelIcon name={fit ? "expand" : "contract"} />
+                </button>
+              )}
+              <button type="button" className="pp-viewer-close" aria-label="Close" onClick={closeFull}>
+                ✕
+              </button>
+            </div>
+
+            {full === "art" && art.length > 1 && (
+              <div className="pp-art-nav">
+                <button
+                  type="button"
+                  aria-label="Previous"
+                  onClick={() => setArtIndex((i) => (i - 1 + art.length) % art.length)}
+                >
+                  ◄
+                </button>
+                <span>
+                  {artIndex + 1} / {art.length}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next"
+                  onClick={() => setArtIndex((i) => (i + 1) % art.length)}
+                >
+                  ►
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className={`pp-layout${leftHidden ? " left-hidden" : ""}`}>
         <motion.aside className="pp-left" style={{ y: asideY }}>
           {/* key: the insert animation plays again for each new project */}
           {/* --accent: the pocket's light glows in the cartridge's colour */}
+          {/* click: push the cartridge in (full view) / eject it (close) */}
           <div
             className="pp-cartridge"
             key={project.slug}
             style={{ "--accent": BRANDS[project.brand].color } as CSSProperties}
+            role="button"
+            tabIndex={0}
+            aria-pressed={!!full}
+            aria-label={
+              full
+                ? "Eject the cartridge (close the full view)"
+                : CARTRIDGE_TO_GRID
+                  ? "Back to all projects"
+                  : "Push the cartridge in (full view)"
+            }
+            onClick={pushCartridge}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pushCartridge())}
           >
-            <ProjectCard project={project} link={false} />
-            <div className="pp-pocket" aria-hidden />
+            {/* .pp-jam: the click animations (thud), .pp-jam-card: the cartridge's lift / jam */}
+            <div className={`pp-jam${jam ? ` is-jam-${jam}` : ""}${glow ? " is-glowing" : ""}`}>
+              <div className="pp-jam-card">
+                <ProjectCard project={project} link={false} />
+              </div>
+              {/* light rising out of the slot on impact */}
+              <div className="pp-glow" aria-hidden>
+                <div className="pp-glow-beam" />
+              </div>
+              <div className="pp-pocket" aria-hidden />
+            </div>
           </div>
 
           <h1 className="pp-title">{project.title}</h1>

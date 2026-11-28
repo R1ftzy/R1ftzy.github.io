@@ -43,10 +43,28 @@ export type Project = {
   image?: string;
   /** Top banner on the project page (image or .mp4/.webm). Falls back to video, then image. */
   banner?: string;
+  /** More art for the full view, after the banner (images or .mp4/.webm). */
+  art?: string[];
+  /** A demo that runs in the full view (opened by pushing the cartridge). */
+  play?: Play;
+};
+
+export type Play = {
+  /** The web build to run. None yet: the full view shows a placeholder. */
+  src?: string;
+  /** Control hints shown under the demo, e.g. "WASD move · Mouse look". */
+  controls?: string;
 };
 
 /** The project page's banner: banner, else the card's video, else its image. */
 export const bannerOf = (p: Project) => p.banner ?? p.video ?? p.image;
+
+/** Everything the full view can show: the banner first, then the project's
+ *  other media and its extra art, without repeats. */
+export const artOf = (p: Project) =>
+  [...new Set([bannerOf(p), p.video, p.image, ...(p.art ?? [])])].filter(
+    (src): src is string => !!src,
+  );
 
 export const projects: Project[] = [
   {
@@ -65,12 +83,15 @@ export const projects: Project[] = [
     id: 2,
     slug: "rasterbator",
     title: "Rasterbator",
+    // demo off until there is a web build; to test the demo screen again:
+    // play: { controls: "WASD move · Mouse look" },
     description: "A Software rasterizer.",
     brand: "C",
     tech: ["Win32", "Software Rendering"],
     github: "https://github.com/R1ftzy/rasterbator",
     featured: true,
     video: "/videos/raster.mp4",
+    banner: "/images/banners/rasterbator.webp",
   },
   {
     id: 3,

@@ -171,6 +171,7 @@ section {
 
 .featured-wrapper {
   position: relative;
+  container-type: inline-size; /* cqw below = % of the card row's width */
 }
 
 .featured-scroll {
@@ -184,15 +185,47 @@ section {
 
   position: relative;
   z-index: 1;
+}
 
-  -webkit-mask-image: linear-gradient(
-    to right,
-    black 0%,
-    black 80%,
-    transparent 100%
-  );
+/* The shade over the right end of the card row (it was a mask on the row).
+   It fades over the last 20% of the row, then stays solid out to the right edge
+   of the page: during the page transition the cards fly in as their own layers,
+   not clipped by the row, so cards scrolled out of view would show past it.
+   Its own layer, above the flying cards; it sweeps in from the page's edge.
+   (The row is centred, so 50% - half the page width puts its right edge on the
+   page's. --page-w is the width without the scrollbar, set in main.tsx; 100vw
+   would include a classic scrollbar and make the page scroll sideways.) */
+.featured-shadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80cqw;
+  right: calc(50% - var(--page-w, 100vw) / 2);
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--bg) 20cqw);
+  view-transition-name: featured-fade;
 
-  mask-image: linear-gradient(to right, black 0%, black 80%, transparent 100%);
+  /* The sweep: a soft-edged reveal slides across from the right (a moving mask,
+     so the shade is not stretched and nothing moves past the page edge).
+     The mask is 3× the shade's width: its left third hides, its right half
+     shows; sliding it from 0% to 100% uncovers the shade right to left. */
+  -webkit-mask-image: linear-gradient(to right, transparent 33.34%, #000 50%);
+  mask-image: linear-gradient(to right, transparent 33.34%, #000 50%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+  animation: shade-sweep 700ms cubic-bezier(0.45, 0, 0.25, 1) both; /* eases in and out */
+}
+
+@keyframes shade-sweep {
+  from {
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
 }
 
 .featured-scroll > * {
@@ -264,6 +297,44 @@ section {
   view-transition-name: graph;
 }
 
+/* Keeps the calendar's full height while its data loads, so nothing moves
+   when it appears (GitHubCalendar.tsx). Its footer wraps on narrow screens. */
+.github-graph-body {
+  min-height: 210px;
+}
+
+@media (max-width: 640px) {
+  .github-graph-body {
+    min-height: 233px;
+  }
+}
+
+/* the calendar appears sweeping in from top to bottom */
+.github-graph-sweep {
+  animation: graph-sweep 900ms var(--ease-open) both;
+}
+
+@keyframes graph-sweep {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.github-graph-error {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .featured-shadow,
+  .github-graph-sweep {
+    animation: none;
+  }
+}
+
 ::view-transition-old(hero),
 ::view-transition-old(projects),
 ::view-transition-old(graph) {
@@ -303,7 +374,10 @@ section {
 /* Logarithmic feel: fast at the start, long slow settle (expo-out). */
 :root {
   --ease-log: cubic-bezier(0.16, 1, 0.3, 1);
-  --open-ms: 800ms;
+  /* Opening a project (the cartridge slide, the page fade): ease-out-expo, which
+     covers most of the way almost at once and then settles slowly (logarithmic). */
+  --ease-open: cubic-bezier(0.19, 1, 0.22, 1);
+  --open-ms: 520ms;
 }
 
 
@@ -311,6 +385,16 @@ section {
    snapshots look the same, so show only the new one (no double image). */
 /* The navbar is the same on every page: keep it on top of every other
    transition layer, and show it as is (no fade). */
+/* The featured row's right-hand shade stays above the flying cards (z 10).
+   Its own sweep plays live; no extra default fade on top of it. */
+::view-transition-group(featured-fade) {
+  z-index: 11;
+}
+
+::view-transition-new(featured-fade) {
+  animation: none;
+}
+
 ::view-transition-group(navbar) {
   z-index: 100;
   animation: none;
@@ -327,7 +411,7 @@ section {
 ::view-transition-group(*.cartridge) {
   z-index: 10; /* above the banner layer while it moves */
   animation-duration: var(--open-ms);
-  animation-timing-function: var(--ease-log);
+  animation-timing-function: var(--ease-open);
 }
 
 ::view-transition-old(*.cartridge) {
@@ -339,13 +423,28 @@ section {
   animation: none;
 }
 
+/* Navbar links on small windows (html.vt-page, interruptibleTransitions.ts):
+   a quick fade. No cartridges flying between pages: snapshotting them all is
+   slow on phones. Wide windows keep the morph. */
+html.vt-page .cartridge {
+  view-transition-name: none !important;
+}
+
+html.vt-page::view-transition-old(root) {
+  animation: fade-out 150ms ease-out both;
+}
+
+html.vt-page::view-transition-new(root) {
+  animation: fade-in 220ms ease-out both;
+}
+
 /* The page fades in while the card slides. */
 ::view-transition-old(root) {
   animation: fade-out 200ms ease-out both;
 }
 
 ::view-transition-new(root) {
-  animation: fade-in var(--open-ms) var(--ease-log) both;
+  animation: fade-in var(--open-ms) var(--ease-open) both;
 }
 
 /* Banner fades in from a slight zoom, on the same curve. */
@@ -361,7 +460,7 @@ section {
 }
 
 ::view-transition-new(pp-banner) {
-  animation: banner-in var(--open-ms) var(--ease-log) both;
+  animation: banner-in var(--open-ms) var(--ease-open) both;
 }
 
 @keyframes banner-in {
