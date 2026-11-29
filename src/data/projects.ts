@@ -59,10 +59,10 @@ export type Play = {
 /** The project page's banner: banner, else the card's video, else its image. */
 export const bannerOf = (p: Project) => p.banner ?? p.video ?? p.image;
 
-/** Everything the full view can show: the banner first, then the project's
- *  other media and its extra art, without repeats. */
+/** Everything the full view can show: the banner first, then the extra art,
+ *  then the card's own media (video, image), without repeats. */
 export const artOf = (p: Project) =>
-  [...new Set([bannerOf(p), p.video, p.image, ...(p.art ?? [])])].filter(
+  [...new Set([bannerOf(p), ...(p.art ?? []), p.video, p.image])].filter(
     (src): src is string => !!src,
   );
 
@@ -104,6 +104,8 @@ export const projects: Project[] = [
     demo: "https://addons.mozilla.org/en-US/firefox/addon/r1ytm/",
     featured: true,
     image: "/images/r1ytm.png",
+    banner: "/images/banners/r1ytm.webp",
+    art: ["/images/art/r1ytm-lyrics.webp", "/images/art/r1ytm-queue.webp"],
   },
   {
     id: 4,

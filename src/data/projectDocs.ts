@@ -5,10 +5,13 @@
 // - Pages are sorted by file name. An optional "NN-" prefix sets the order and is
 //   removed from the URL and the label: "01-changelog.md" -> /changelog, "Changelog".
 
-// The markdown pages are not live yet. While this is false they are left out of
-// the build entirely (not just hidden), and every project page shows a WIP
-// notice instead (ProjectPage.tsx). Set to true to publish them.
-export const DOCS_LIVE = false;
+// The markdown pages are not live yet. They are on only for local testing:
+// - `npm run dev` (dev server), and
+// - `npm run build:docs` (a full build in "docs" mode, to test with http-server).
+// `npm run build` / `npm run deploy` leave them out of the build entirely (not
+// just hidden), and every project page shows a WIP notice (ProjectPage.tsx).
+// To publish them, make this `true`.
+export const DOCS_LIVE = import.meta.env.DEV || import.meta.env.MODE === "docs";
 
 const files = (
   DOCS_LIVE
