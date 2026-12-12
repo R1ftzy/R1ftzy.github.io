@@ -4,13 +4,13 @@
 // Home shows the newest HOME_LIMIT with a link to the /experience page (all of
 // them).
 //
-// EXPERIENCE_LIVE: like the markdown pages, only in `npm run dev` and
-// `npm run build:docs` for now; `npm run build` / `npm run deploy` leave the
-// whole section out. Make it `true` to publish it.
+// EXPERIENCE_LIVE: on the live site (published 2026-12-12). Set it to
+// `import.meta.env.DEV || import.meta.env.MODE === "docs"` to show it only in
+// `npm run dev` / `npm run build:docs` again.
 
 import { experience } from "../data/experience";
 
-export const EXPERIENCE_LIVE = import.meta.env.DEV || import.meta.env.MODE === "docs";
+export const EXPERIENCE_LIVE = true;
 
 export const HOME_LIMIT = 3;
 
