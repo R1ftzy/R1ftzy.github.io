@@ -1,0 +1,202 @@
+/* ========================= */
+/* Experience                */
+/* ========================= */
+
+.experience {
+  padding: 2rem;
+  scroll-margin-top: var(--nav-h, 61px); /* scrolled to from the navbar: below it */
+}
+
+/* Under the hero on Home: the gap above "experience." (the hero's own spacing)
+   and the gap below the list are both 48px. */
+.experience-home {
+  padding-top: 0;
+  padding-bottom: 1rem;
+}
+
+/* "all experience →" under the list, once there are more than Home shows */
+.xp-all {
+  display: inline-block;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  color: var(--green);
+}
+
+.xp-all:hover {
+  color: var(--red);
+}
+
+.experience-page {
+  min-height: 70vh;
+}
+
+/* ---------- the list: a pill per role (logo, name, time) ---------- */
+
+.xp-list {
+  list-style: none;
+  margin-top: 1.5rem;
+  padding: 0;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+/* One radius, whatever the card's height: the logo circle's radius plus the
+   padding around it, so the card's corners follow the logo exactly. A single-row
+   card (wide screens) is exactly that tall, so it reads as a pill; a taller one
+   (phones) keeps the same corners instead of turning into a stretched capsule. */
+.xp-card {
+  --pad: 0.5rem;
+  --logo: 48px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "logo names time";
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: var(--pad) 1.25rem var(--pad) var(--pad); /* the logo sits in the round left end */
+  background: #151617;
+  border: 1px solid #2c2f30;
+  border-radius: calc(var(--logo) / 2 + var(--pad));
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
+}
+
+.xp-logo {
+  grid-area: logo;
+  display: grid;
+  place-items: center;
+  width: var(--logo);
+  height: var(--logo);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #22262a;
+  border: 1px solid #333;
+}
+
+.xp-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.xp-logo span {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.55rem;
+  color: var(--green);
+}
+
+/* The name and the role sit close together, centred on the logo's initials
+   (the card centres each column on the logo). line-height 1 keeps the fonts'
+   extra space from pushing the pair off centre. Same for the dates. */
+.xp-names,
+.xp-time {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.xp-names {
+  grid-area: names;
+  min-width: 0;
+}
+
+.xp-title {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  line-height: 1;
+  /* the title is heavier than the line under it: a little lower, so the pair
+     looks centred on the logo rather than top-heavy */
+  translate: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.xp-sub a {
+  color: inherit;
+}
+
+.xp-sub a:hover {
+  color: var(--green);
+}
+
+.xp-sub {
+  font-size: 0.85rem;
+  color: var(--green);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xp-kind {
+  color: var(--muted);
+}
+
+.xp-time {
+  grid-area: time;
+  align-items: flex-end;
+  text-align: right;
+  font-family: "Cascadia Mono", ui-monospace, monospace; /* Pixelify's digits read badly */
+  font-size: 0.7rem; /* Cascadia is wider; this keeps the org line from truncating */
+  line-height: 1;
+  color: var(--text);
+}
+
+.xp-dur {
+  color: var(--muted);
+}
+
+/* narrow: the time goes under the names, still inside the pill */
+/* short forms (roleShort / orgShort in experience.ts) only on phones */
+.xp-short {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .xp-long {
+    display: none;
+  }
+
+  .xp-short {
+    display: inline;
+  }
+
+  .xp-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "logo names"
+      "logo time";
+    row-gap: 0.35rem;
+    padding-right: 1.1rem;
+  }
+
+  /* the logo sits in the top-left corner, which follows its curve */
+  .xp-logo {
+    align-self: start;
+  }
+
+  .xp-time {
+    height: auto; /* one row under the names here */
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0; /* the bar's own margins space it */
+    align-items: baseline;
+    text-align: left;
+    font-size: 0.8rem;
+  }
+
+  /* "Oct 2026 – Present | 3 mos": the same space on both sides of the bar */
+  .xp-dur::before {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 0.9em;
+    margin: 0 0.5em;
+    vertical-align: -0.1em;
+    background: currentColor;
+  }
+}
+

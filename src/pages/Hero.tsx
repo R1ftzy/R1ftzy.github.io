@@ -1,5 +1,5 @@
 import { getAge } from "../utils/age";
-import { FaGithub, FaLinkedin } from "react-icons/fa6";
+import { FaEnvelope, FaGithub, FaLinkedin } from "react-icons/fa6";
 
 function Hero() {
   return (
@@ -36,6 +36,10 @@ function Hero() {
             aria-label="LinkedIn"
           >
             <FaLinkedin size={24} strokeWidth={2} />
+          </a>
+
+          <a href="mailto:r1ftzyplays@gmail.com" aria-label="Email">
+            <FaEnvelope size={24} strokeWidth={2} />
           </a>
         </div>
       </div>

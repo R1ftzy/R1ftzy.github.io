@@ -5,6 +5,7 @@ import "./index.css";
 import App from "./App.tsx";
 
 import Hero from "./pages/Hero";
+import HeroArt from "./components/HeroArt";
 import Featured from "./components/Featured";
 import GithubGraph from "./components/GitHubCalendar";
 import Projects from "./pages/Projects";
@@ -12,6 +13,8 @@ import ProjectPage from "./pages/ProjectPage";
 import Contacts from "./pages/Contacts";
 import { installInterruptibleTransitions } from "./utils/interruptibleTransitions";
 import { loadActivity } from "./utils/githubActivity";
+import { EXPERIENCE_LIVE } from "./utils/experienceLayout";
+import { ExperiencePage, HomeExperience } from "./components/Experience";
 
 installInterruptibleTransitions();
 // start fetching the GitHub calendar now, so it is ready when Home shows it
@@ -29,7 +32,13 @@ const router = createBrowserRouter([
         path: "/",
         element: (
           <main>
-            <Hero />
+            <div className="home-top">
+              <div className="home-top-text">
+                <Hero />
+                {EXPERIENCE_LIVE && <HomeExperience />}
+              </div>
+              <HeroArt />
+            </div>
             <Featured />
             <GithubGraph />
           </main>
@@ -38,6 +47,7 @@ const router = createBrowserRouter([
       { path: "/projects", element: <Projects /> },
       { path: "/projects/:slug/:page?", element: <ProjectPage /> },
       { path: "/contacts", element: <Contacts /> },
+      ...(EXPERIENCE_LIVE ? [{ path: "/experience", element: <ExperiencePage /> }] : []),
       {
         path: "*",
         element: (
