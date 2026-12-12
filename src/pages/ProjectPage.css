@@ -1308,6 +1308,98 @@
   border-radius: 6px;
 }
 
+/* ---------- people (rehypeGithubPeople.ts) ----------
+   List items that link to a GitHub profile get its picture. A list of only
+   people becomes a grid of cards; a person in a mixed list gets a small
+   avatar inline. */
+.md-body ul.md-people {
+  list-style: none;
+  padding-left: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 1rem;
+}
+
+.md-body ul.md-people > li.md-person {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.1rem 0.9rem;
+  text-align: center;
+  line-height: 1.5;
+  background: #151617;
+  border: 1px solid #2c2f30;
+  border-radius: 8px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.md-body ul.md-people > li.md-person:hover {
+  border-color: var(--green);
+  transform: translateY(-2px);
+}
+
+.md-body .md-person-pfp {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 2px solid #2c2f30;
+  background: #1c1e1f; /* while it loads */
+  object-fit: cover;
+}
+
+/* in a card the name sits on its own line above the text */
+.md-body ul.md-people .md-person-text > a:first-child {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+/* co-creators ("co-creator" in their line, rehypeGithubPeople.ts): their own
+   row of larger tiles before the rest, picture beside the text */
+.md-body ul.md-people-lg {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.25rem;
+}
+
+.md-body ul.md-people-lg + ul.md-people {
+  margin-top: 1.25rem;
+}
+
+.md-body ul.md-people-lg > li.md-person {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1.25rem 1.4rem;
+  text-align: left;
+}
+
+.md-body ul.md-people-lg .md-person-pfp {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  border-width: 3px;
+  border-color: var(--green);
+}
+
+.md-body ul.md-people-lg .md-person-text > a:first-child {
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  text-decoration: none;
+  margin-bottom: 0.6rem;
+}
+
+/* a person in a list that is not all people: small avatar before the text */
+.md-body ul:not(.md-people) > li.md-person .md-person-pfp {
+  display: inline-block;
+  width: 1.6em;
+  height: 1.6em;
+  border-width: 1px;
+  margin-right: 0.45em;
+  vertical-align: middle;
+}
+
 .md-body hr {
   border: 0;
   border-top: 1px solid #2a2a2a;

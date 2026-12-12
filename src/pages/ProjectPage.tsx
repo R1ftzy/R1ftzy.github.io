@@ -11,6 +11,7 @@ import { BRANDS, artOf, bannerOf, projects } from "../data/projects";
 import { getProjectDocs, type DocPage } from "../data/projectDocs";
 import ProjectCard from "../components/ProjectCard";
 import rehypeSections from "../utils/rehypeSections";
+import rehypeGithubPeople from "../utils/rehypeGithubPeople";
 import { takeCardOrigin, WIDE_QUERY } from "../utils/cardOrigin";
 
 import "./ProjectPage.css";
@@ -85,14 +86,17 @@ function ProjectPage() {
   // No pages for this project (or the pages are not live yet: DOCS_LIVE in
   // projectDocs.ts): show a WIP notice, through the same markdown as a page, so
   // the title, its buttons and the contents map work as on any page.
+  // The same notice stands in for a missing Overview (pages but no index.md).
+  const hasOverview = docs.some((d) => d.slug === "");
   const doc: DocPage | undefined =
-    docs.length === 0 && project
+    docs.find((d) => d.slug === page.toLowerCase()) ??
+    (project && (docs.length === 0 || (page === "" && !hasOverview))
       ? {
           slug: "",
           label: "Overview",
           content: `# ${project.title}\n\n**WIP.** This page is still being written.\n\n${project.description}`,
         }
-      : docs.find((d) => d.slug === page.toLowerCase());
+      : undefined);
 
   const bannerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLElement>(null);
@@ -416,7 +420,11 @@ function ProjectPage() {
     return <Link to={hash ? `${to}#${hash}` : to}>{children}</Link>;
   };
 
-  const pageLinks = docs.map((d) => ({ to: d.slug ? `${base}/${d.slug}` : base, label: d.label }));
+  const pageLinks = [
+    // pages but no index.md: the Overview (the WIP notice) still gets a link
+    ...(docs.length && !hasOverview ? [{ to: base, label: "Overview" }] : []),
+    ...docs.map((d) => ({ to: d.slug ? `${base}/${d.slug}` : base, label: d.label })),
+  ];
 
   // The page's main title gets the buttons (and, on small windows, their popups).
   const MdH1 = ({ children, node, ...rest }: ComponentProps<"h1"> & { node?: HastNode }) => {
@@ -731,7 +739,7 @@ function ProjectPage() {
           {doc ? (
             <Markdown
               remarkPlugins={[remarkGfm]}
-              rehypePlugins={[rehypeSlug, rehypeMarkTitle, rehypeSections]}
+              rehypePlugins={[rehypeSlug, rehypeMarkTitle, rehypeGithubPeople, rehypeSections]}
               components={{ a: MdLink, h1: MdH1 }}
             >
               {doc.content}
