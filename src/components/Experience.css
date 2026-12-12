@@ -50,8 +50,8 @@
   --pad: 0.5rem;
   --logo: 48px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "logo names time";
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "logo body";
   align-items: center;
   column-gap: 0.75rem;
   padding: var(--pad) 1.25rem var(--pad) var(--pad); /* the logo sits in the round left end */
@@ -85,18 +85,28 @@
   color: var(--green);
 }
 
-/* The name and the role sit close together, centred on the logo's initials
-   (the card centres each column on the logo). line-height 1 keeps the fonts'
-   extra space from pushing the pair off centre. Same for the dates. */
-.xp-names,
-.xp-time {
+/* Two rows, each splitting its own width: role | dates, then org | duration.
+   So the org line can run on under the dates, up to the short duration.
+   line-height 1 keeps the fonts' extra space from pushing the rows off centre
+   (the body is centred on the logo). */
+.xp-body {
+  grid-area: body;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
 }
 
-.xp-names {
-  grid-area: names;
+.xp-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.xp-title,
+.xp-sub {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -135,13 +145,14 @@
   color: var(--muted);
 }
 
-.xp-time {
-  grid-area: time;
-  align-items: flex-end;
-  text-align: right;
+.xp-dates,
+.xp-dur {
+  flex: none;
+  margin-left: auto;
   font-family: "Cascadia Mono", ui-monospace, monospace; /* Pixelify's digits read badly */
-  font-size: 0.7rem; /* Cascadia is wider; this keeps the org line from truncating */
+  font-size: 0.7rem;
   line-height: 1;
+  white-space: nowrap;
   color: var(--text);
 }
 
@@ -149,13 +160,14 @@
   color: var(--muted);
 }
 
-/* narrow: the time goes under the names, still inside the pill */
-/* short forms (roleShort / orgShort in experience.ts) only on phones */
+/* narrow: the dates go under the names, still inside the pill */
+/* short forms (roleShort / orgShort in experience.ts) only on narrow screens */
 .xp-short {
   display: none;
 }
 
-@media (max-width: 560px) {
+/* below 680px the full names no longer fit beside the dates */
+@media (max-width: 680px) {
   .xp-long {
     display: none;
   }
@@ -163,14 +175,12 @@
   .xp-short {
     display: inline;
   }
+}
 
+@media (max-width: 560px) {
   .xp-card {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "logo names"
-      "logo time";
-    row-gap: 0.35rem;
     padding-right: 1.1rem;
+    container-type: inline-size; /* for the narrowest-phone rule below */
   }
 
   /* the logo sits in the top-left corner, which follows its curve */
@@ -178,14 +188,42 @@
     align-self: start;
   }
 
-  .xp-time {
-    height: auto; /* one row under the names here */
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 0; /* the bar's own margins space it */
-    align-items: baseline;
-    text-align: left;
+  /* the rows unwrap: role, then org, then "dates | duration" on one line */
+  .xp-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "title title"
+      "sub sub"
+      "dates dur";
+    gap: 0.4rem 0; /* rows only: the bar's own margins space dates | duration */
+  }
+
+  .xp-row {
+    display: contents;
+  }
+
+  .xp-title {
+    grid-area: title;
+  }
+
+  .xp-sub {
+    grid-area: sub;
+  }
+
+  .xp-dates,
+  .xp-dur {
+    margin: 0; /* no auto push to the right here */
+    align-self: baseline;
     font-size: 0.8rem;
+  }
+
+  .xp-dates {
+    grid-area: dates;
+  }
+
+  .xp-dur {
+    grid-area: dur;
   }
 
   /* "Oct 2026 – Present | 3 mos": the same space on both sides of the bar */
@@ -198,5 +236,25 @@
     vertical-align: -0.1em;
     background: currentColor;
   }
-}
 
+  /* the narrowest phones (about 350px and below): "dates | duration" doesn't
+     fit on one line, so the duration goes on its own line and the bar goes;
+     the title steps down a little so it fits */
+  @container (max-width: 265px) {
+    .xp-body {
+      grid-template-areas:
+        "title title"
+        "sub sub"
+        "dates dates"
+        "dur dur";
+    }
+
+    .xp-dur::before {
+      content: none;
+    }
+
+    .xp-title {
+      font-size: 0.55rem; /* "FOUNDING ENGINEER" fits whole */
+    }
+  }
+}

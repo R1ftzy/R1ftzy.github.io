@@ -49,33 +49,39 @@ const initials = (name: string) =>
 function Entry({ e }: { e: Experience }) {
   return (
     <li className="xp-item">
-      {/* a pill: logo, name, time */}
+      {/* a pill: logo, then role / org on the left and dates / duration on the right */}
       <div className="xp-card">
         <div className="xp-logo" aria-hidden>
           {e.logo ? <img src={e.logo} alt="" /> : <span>{initials(e.org)}</span>}
         </div>
-        <div className="xp-names">
-          {/* the role leads (pixel font), the company and type under it */}
-          <h3 className="xp-title">
-            <Both full={e.role} short={e.roleShort} />
-          </h3>
-          <p className="xp-sub">
-            {e.orgUrl ? (
-              <a href={e.orgUrl} target="_blank" rel="noopener noreferrer">
+        {/* two rows, each its own width split, so the org line can run on
+            under the dates up to the (short) duration:
+              ROLE ................ Aug 2026 – Present
+              Org · Part-time ................. 5 mos
+            (phones restack these, Experience.css) */}
+        <div className="xp-body">
+          <div className="xp-row">
+            <h3 className="xp-title">
+              <Both full={e.role} short={e.roleShort} />
+            </h3>
+            <span className="xp-dates">
+              {fmt(e.start)} – {e.end ? fmt(e.end) : "Present"}
+            </span>
+          </div>
+          <div className="xp-row">
+            <p className="xp-sub">
+              {e.orgUrl ? (
+                <a href={e.orgUrl} target="_blank" rel="noopener noreferrer">
+                  <Both full={e.org} short={e.orgShort} />
+                </a>
+              ) : (
                 <Both full={e.org} short={e.orgShort} />
-              </a>
-            ) : (
-              <Both full={e.org} short={e.orgShort} />
-            )}
-            {e.kind && <span className="xp-kind"> · {e.kind}</span>}
-          </p>
+              )}
+              {e.kind && <span className="xp-kind"> · {e.kind}</span>}
+            </p>
+            <span className="xp-dur">{duration(e.start, e.end)}</span>
+          </div>
         </div>
-        <p className="xp-time">
-          <span>
-            {fmt(e.start)} – {e.end ? fmt(e.end) : "Present"}
-          </span>
-          <span className="xp-dur">{duration(e.start, e.end)}</span>
-        </p>
       </div>
 
     </li>

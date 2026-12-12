@@ -40,7 +40,7 @@ export const experience: Experience[] = [
     org: "Indian Institute of Information Technology Guwahati",
     orgShort: "IIIT Guwahati",
     logo: "/images/logos/iiitg.svg",
-    kind: "Full-time",
+    kind: "Part-time",
     location: "On-site",
     start: "2026-08",
     points: [],
