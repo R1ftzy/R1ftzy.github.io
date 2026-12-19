@@ -445,7 +445,7 @@
 
 .pp-demo-frame {
   position: absolute;
-  inset: 0;
+  inset: 0; /* the demo keeps its top right corner free for the corner buttons */
   background: #000;
   width: 100%;
   height: 100%;
@@ -913,6 +913,28 @@
   line-height: 1.3;
   text-transform: uppercase;
   word-break: break-word;
+}
+
+.pp-try {
+  margin-top: 1rem;
+  width: 100%;
+  font-family: "Press Start 2P", monospace;
+  font-size: 0.75rem;
+  color: #000;
+  background: var(--yellow);
+  border: 0;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: filter 0.2s ease;
+}
+
+.pp-try-narrow {
+  display: none; /* wide windows: the button is under the title instead */
+}
+
+.pp-try:hover {
+  filter: brightness(1.15);
 }
 
 /* ---------- side navs (pages + contents) ---------- */
@@ -1444,5 +1466,9 @@
   .pp-left,
   .pp-right {
     display: none;
+  }
+
+  .pp-try-narrow {
+    display: block;
   }
 }

@@ -7,6 +7,7 @@ import {
   SiReact,
   SiGo,
   SiRust,
+  SiPython,
 } from "react-icons/si";
 import { FaWindows } from "react-icons/fa";
 
@@ -23,6 +24,7 @@ export const BRANDS = {
   OpenGL: { icon: SiOpengl, color: "#41c13d" },
   React: { icon: SiReact, color: "#61DAFB" },
   Go: { icon: SiGo, color: "#00ADD8" },
+  Python: { icon: SiPython, color: "#ffd23f" },
   Win32: { icon: FaWindows, color: "#6ec439" },
 } as const;
 
@@ -52,6 +54,9 @@ export type Project = {
 export type Play = {
   /** The web build to run. None yet: the full view shows a placeholder. */
   src?: string;
+  /** Show a TRY NOW button that pushes the cartridge in and goes straight
+   *  to the demo (no title screen). */
+  tryNow?: boolean;
   /** Control hints shown under the demo, e.g. "WASD move · Mouse look". */
   controls?: string;
 };
@@ -106,6 +111,34 @@ export const projects: Project[] = [
     image: "/images/r1ytm.png",
     banner: "/images/banners/r1ytm.webp",
     art: ["/images/art/r1ytm-lyrics.webp", "/images/art/r1ytm-queue.webp"],
+  },
+  {
+    id: 13,
+    slug: "r1e9",
+    title: "r1e9",
+    description: "r1ytm but for Codeforces UWA :3",
+    brand: "JS",
+    tech: ["Web", "Chrome", "Firefox"],
+    github: "https://github.com/R1ftzy/r1e9",
+    featured: true,
+    image: "/images/r1e9.webp",
+    banner: "/images/banners/r1e9.webp",
+    art: ["/images/art/r1e9-light.webp", "/images/art/r1e9-menu.webp"],
+  },
+  {
+    id: 12,
+    slug: "b1te",
+    title: "b1te",
+    description: "A book to docs builder.",
+    brand: "Python",
+    tech: ["PyMuPDF", "PDF", "EPUB"],
+    github: "https://github.com/R1ftzy/b1te",
+    demo: "/projects/b1te?try", // ?try: the page presses TRY NOW itself
+    featured: true,
+    image: "/images/b1te.webp",
+    banner: "/images/banners/b1te.webp",
+    art: ["/images/art/b1te-light.webp", "/images/art/b1te-settings.webp"],
+    play: { src: "/demos/b1te/index.html", tryNow: true },
   },
   {
     id: 4,

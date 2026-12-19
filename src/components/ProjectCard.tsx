@@ -73,7 +73,12 @@ function ProjectCard({ project, link = true }: ProjectCardProps) {
                     <FaGithub />
                   </a>
 
-                  {project.demo && (
+                  {/* a demo on this site: same tab, through the router */}
+                  {project.demo?.startsWith("/") ? (
+                    <Link to={project.demo} aria-label="Live Demo" onClick={(e) => e.stopPropagation()}>
+                      <FaArrowUpRightFromSquare />
+                    </Link>
+                  ) : project.demo && (
                     <a
                       href={project.demo}
                       target="_blank"

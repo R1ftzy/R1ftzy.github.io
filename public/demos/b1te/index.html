@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>b1te demo</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Cascadia+Mono&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { height: 100vh; background: #0d0e0f; color: #f5f4ef; font: 0.9rem/1.6 "Cascadia Mono", ui-monospace, monospace; }
+  .screen { height: 100%; display: grid; place-content: center; justify-items: center; gap: 1.25rem; padding: 1rem; text-align: center; }
+  #drop { display: grid; justify-items: center; gap: 1rem; width: min(34rem, 100%); padding: 2.5rem 1.5rem; border: 2px dashed #3a3d40; border-radius: 8px; cursor: pointer; }
+  #drop:hover, #drop:focus-visible, #drop.over { border-color: #ffd23f; outline: none; }
+  #drop strong, #status-title { font: 1rem/1.6 "Press Start 2P", monospace; color: #ffd23f; }
+  p { color: #a8adb4; max-width: 34rem; overflow-wrap: anywhere; }
+  #error { color: #e84a5f; }
+  /* Minecraft-style XP bar: the "level" is the percentage */
+  #xp { display: grid; justify-items: center; gap: 0.35rem; width: min(30rem, 90vw); }
+  #level { font: 1rem/1 "Press Start 2P", monospace; color: #80ff20; text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000; }
+  #track { position: relative; width: 100%; height: 14px; border: 2px solid #000; background: #2b3a1c; box-shadow: inset 0 2px #1a2411, inset 0 -2px #4a5c33; }
+  #fill { width: 0; height: 100%; background: #80ff20; box-shadow: inset 0 3px #c4ff8c, inset 0 -3px #4a9a10; transition: width 0.3s steps(6); }
+  /* the notches that cut the bar into 18 pieces */
+  #track::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 18 - 2px), rgba(0, 0, 0, 0.55) calc(100% / 18 - 2px) calc(100% / 18)); }
+  #result { height: 100%; display: flex; flex-direction: column; }
+  /* one row with the portfolio's ART / DEMO / ✕ buttons, which sit at the top right */
+  #bar { display: flex; gap: 0.5rem; padding: 1rem; }
+  @media (max-width: 700px) { #bar { flex-wrap: wrap; padding: 3.6rem 1rem 0.5rem; } }
+  :fullscreen #bar { padding: 0.5rem; }
+  #bar a, #bar button { font: 0.6rem/1 "Press Start 2P", monospace; color: #f5f4ef; background: none; border: 1px solid #3a3d40; border-radius: 4px; padding: 0.55rem 0.7rem; cursor: pointer; text-decoration: none; }
+  #bar a:hover, #bar button:hover { color: #ffd23f; border-color: #ffd23f; }
+  iframe { flex: 1; width: 100%; border: 0; }
+</style>
+</head>
+<body>
+  <div class="screen" id="pick">
+    <label id="drop" tabindex="0">
+      <strong>INSERT A BOOK</strong>
+      <span>Drop a PDF or EPUB here, or click to choose one.</span>
+      <input type="file" id="file" accept=".pdf,.epub,application/pdf,application/epub+zip" hidden>
+    </label>
+    <p id="error" role="alert" hidden></p>
+    <p>Your file stays on your computer: b1te runs inside this page. Scanned PDFs need OCR first, and large books can take a few minutes.</p>
+  </div>
+
+  <div class="screen" id="busy" hidden>
+    <span id="status-title">CONVERTING</span>
+    <div id="xp" role="progressbar" aria-label="Conversion progress" aria-valuemin="0" aria-valuemax="100">
+      <span id="level"></span>
+      <div id="track"><div id="fill"></div></div>
+    </div>
+    <p id="status" role="status"></p>
+    <p id="time"></p>
+  </div>
+
+  <div id="result" hidden>
+    <div id="bar">
+      <a id="download">DOWNLOAD HTML</a>
+      <button type="button" id="again">NEW BOOK</button>
+      <button type="button" id="full">FULLSCREEN</button>
+    </div>
+    <!-- no allow-same-origin: a book's HTML must not reach the portfolio -->
+    <iframe id="book" title="Converted book" sandbox="allow-scripts allow-popups allow-downloads"></iframe>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let worker, timer, url;
+
+  function progress(value) {
+    const n = Math.floor(value);
+    $("fill").style.width = n + "%";
+    $("level").textContent = n;
+    $("xp").setAttribute("aria-valuenow", n);
+  }
+
+  function show(screen) {
+    for (const id of ["pick", "busy", "result"]) $(id).hidden = id !== screen;
+    if (screen !== "busy") clearInterval(timer);
+  }
+
+  function fail(text) {
+    $("error").textContent = text;
+    $("error").hidden = false;
+    show("pick");
+  }
+
+  async function open(file) {
+    if (!file) return;
+    if (!/\.(pdf|epub)$/i.test(file.name)) return fail("That is not a PDF or EPUB file.");
+    $("error").hidden = true;
+    $("status").textContent = "Starting…";
+    $("time").textContent = "0 s";
+    progress(0);
+    show("busy");
+    const start = Date.now();
+    timer = setInterval(() => ($("time").textContent = Math.round((Date.now() - start) / 1000) + " s"), 1000);
+
+    if (!worker) {
+      worker = new Worker("worker.js");
+      worker.onmessage = ({ data }) => {
+        if (data.type === "status") $("status").textContent = data.text;
+        else if (data.type === "progress") progress(data.value);
+        else if (data.type === "done") finish(() => done(data.html));
+        else reset("Could not convert this book: " + data.text);
+      };
+      worker.onerror = () => reset("Could not load the converter. Check your connection and try again.");
+    }
+    const buffer = await file.arrayBuffer();
+    worker.name_ = file.name;
+    worker.postMessage({ name: file.name, buffer }, [buffer]);
+  }
+
+  // after an error the worker may be broken (out of memory): start a fresh one next time
+  function reset(text) {
+    worker.terminate();
+    worker = null;
+    fail(text);
+  }
+
+  // the rest of the bar, slow at first and then faster and faster, then a beat on full
+  function finish(then) {
+    const from = +$("xp").getAttribute("aria-valuenow");
+    const start = performance.now();
+    $("fill").style.transition = "none";
+    requestAnimationFrame(function step(now) {
+      const t = Math.min(Math.max(now - start, 0) / 900, 1);
+      progress(from + (100 - from) * t ** 3);
+      if (t < 1) return requestAnimationFrame(step);
+      setTimeout(() => {
+        $("fill").style.transition = "";
+        then();
+      }, 250);
+    });
+  }
+
+  function done(html) {
+    url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    $("download").href = url;
+    $("download").download = worker.name_.replace(/\.(pdf|epub)$/i, "") + ".html";
+    $("book").src = url;
+    show("result");
+  }
+
+  $("file").onchange = (e) => {
+    open(e.target.files[0]);
+    e.target.value = "";
+  };
+  $("drop").onkeydown = (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      $("file").click();
+    }
+  };
+  // the whole page takes the drop, so a near miss does not open the file in the tab
+  addEventListener("dragover", (e) => {
+    e.preventDefault();
+    $("drop").classList.add("over");
+  });
+  addEventListener("dragleave", (e) => e.relatedTarget || $("drop").classList.remove("over"));
+  addEventListener("drop", (e) => {
+    e.preventDefault();
+    $("drop").classList.remove("over");
+    if (!$("pick").hidden) open(e.dataTransfer.files[0]);
+  });
+  $("full").hidden = !document.fullscreenEnabled;
+  $("full").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  document.onfullscreenchange = () => ($("full").textContent = document.fullscreenElement ? "EXIT FULLSCREEN" : "FULLSCREEN");
+  $("again").onclick = () => {
+    $("book").src = "about:blank";
+    URL.revokeObjectURL(url);
+    show("pick");
+  };
+</script>
+</body>
+</html>

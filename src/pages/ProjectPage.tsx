@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties } from "react";
-import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
+import { Link, NavLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { FaArrowUpRightFromSquare, FaGithub } from "react-icons/fa6";
 import { animate, motion, useMotionValue, useMotionValueEvent, useScroll } from "motion/react";
 import Markdown from "react-markdown";
@@ -81,6 +81,7 @@ const rehypeMarkTitle = () => (tree: HastNode) => {
 function ProjectPage() {
   const { slug = "", page = "" } = useParams();
   const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
   const project = projects.find((p) => p.slug === slug);
   const docs = getProjectDocs(slug);
   // No pages for this project (or the pages are not live yet: DOCS_LIVE in
@@ -121,10 +122,10 @@ function ProjectPage() {
   const [fit, setFit] = useState(false);
   const art = project ? artOf(project) : [];
 
-  const openFull = (mode: "art" | "demo") => {
+  const openFull = (mode: "art" | "demo", started = false) => {
     setFull(mode);
     setArtIndex(0);
-    setDemoStarted(false);
+    setDemoStarted(started);
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const closeFull = () => setFull(null);
@@ -136,9 +137,18 @@ function ProjectPage() {
   const jamTimers = useRef<number[]>([]);
   useEffect(() => () => jamTimers.current.forEach(clearTimeout), []);
 
+  // push the cartridge in; the full view opens on impact
+  const insertCartridge = (mode: "art" | "demo", started = false) => {
+    setJam("in");
+    setGlow(true);
+    later(JAM_IMPACT, () => openFull(mode, started));
+    later(440, () => setJam(null));
+    later(JAM_IMPACT + 1400 + 50, () => setGlow(false)); // after the light from the slot fades (ProjectPage.css: slot-light)
+  };
+  const later = (ms: number, fn: () => void) => jamTimers.current.push(window.setTimeout(fn, ms));
+
   const pushCartridge = () => {
     if (jam) return;
-    const later = (ms: number, fn: () => void) => jamTimers.current.push(window.setTimeout(fn, ms));
     if (full) {
       setJam("out");
       closeFull();
@@ -148,13 +158,29 @@ function ProjectPage() {
         navigate("/projects", { viewTransition: true });
         return;
       }
-      setJam("in");
-      setGlow(true);
-      later(JAM_IMPACT, () => openFull(project?.play ? "demo" : "art"));
-      later(440, () => setJam(null));
-      later(JAM_IMPACT + 1400 + 50, () => setGlow(false)); // after the light from the slot fades (ProjectPage.css: slot-light)
+      insertCartridge(project?.play ? "demo" : "art");
     }
   };
+
+  // TRY NOW: straight into the demo. Already in the full view: just switch to it.
+  const tryNow = () => {
+    if (jam) return;
+    // (small windows have no cartridge on screen to push)
+    if (full || !window.matchMedia(WIDE_QUERY).matches) openFull("demo", true);
+    else insertCartridge("demo", true);
+  };
+
+  // ?try (the card's demo link): press TRY NOW once the cartridge has slid in,
+  // then drop ?try, so that the same link works again.
+  const wantsTry = search.has("try") && !!project?.play?.tryNow;
+  useEffect(() => {
+    if (!wantsTry) return;
+    const t = window.setTimeout(() => {
+      setSearch({}, { replace: true });
+      tryNow();
+    }, INSERT_AT + INSERT_MS + 100);
+    return () => clearTimeout(t);
+  }, [slug, wantsTry]);
 
   // Opening the full view (or switching ART / DEMO) moves keyboard focus into it,
   // onto PRESS START or the viewer, so Enter presses START instead of the cartridge.
@@ -458,7 +484,11 @@ function ProjectPage() {
               <a href={project.github} target="_blank" rel="noopener noreferrer">
                 <FaGithub /> GitHub
               </a>
-              {project.demo && (
+              {project.demo?.startsWith("/") ? (
+                <Link to={project.demo} onClick={() => setPopup(null)}>
+                  <FaArrowUpRightFromSquare /> Live demo
+                </Link>
+              ) : project.demo && (
                 <a href={project.demo} target="_blank" rel="noopener noreferrer">
                   <FaArrowUpRightFromSquare /> Live demo
                 </a>
@@ -603,7 +633,7 @@ function ProjectPage() {
                     <span className="pp-demo-mobile">BEST ON DESKTOP</span>
                   </button>
                 ) : project.play?.src ? (
-                  <iframe className="pp-demo-frame" src={project.play.src} title={`${project.title} demo`} />
+                  <iframe className="pp-demo-frame" src={project.play.src} title={`${project.title} demo`} allow="fullscreen" />
                 ) : (
                   <div className="pp-demo-empty">
                     <span className="pp-demo-name">NO WEB BUILD YET</span>
@@ -719,6 +749,12 @@ function ProjectPage() {
 
           <h1 className="pp-title">{project.title}</h1>
 
+          {project.play?.tryNow && full !== "demo" && (
+            <button type="button" className="pp-try" onClick={tryNow}>
+              TRY NOW
+            </button>
+          )}
+
           {docs.length > 0 && (
             <nav className="pp-pages" aria-label="Pages">
               <h2>Pages</h2>
@@ -736,6 +772,11 @@ function ProjectPage() {
         </motion.aside>
 
         <article className="pp-body md-body" ref={bodyRef}>
+          {project.play?.tryNow && full !== "demo" && (
+            <button type="button" className="pp-try pp-try-narrow" onClick={tryNow}>
+              TRY NOW
+            </button>
+          )}
           {doc ? (
             <Markdown
               remarkPlugins={[remarkGfm]}
