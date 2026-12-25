@@ -82,10 +82,10 @@ export const projects: Project[] = [
     github: "https://github.com/R1ftzy/pkmng5pc",
     featured: true,
     image: "/images/pkmng5pc.webp",
-    banner: "/images/banners/pkmng5pc.webp",
+    banner: "/images/banners/pkmng5pc-cafe.webp",
     art: [
+      "/images/art/pkmng5pc-city.webp",
       "/images/art/pkmng5pc-forest.webp",
-      "/images/art/pkmng5pc-cafe.webp",
       "/images/art/pkmng5pc-walkway.webp",
       "/images/art/pkmng5pc-bridge.webp",
     ],
